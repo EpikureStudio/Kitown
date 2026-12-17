@@ -1,0 +1,73 @@
+/* Kitown — common motion, v1.0.0. Load after Webflow CSS.
+   Layout, typography, colours and responsive styles remain native to Webflow.
+   No element is hidden by this stylesheet before JavaScript runs. */
+
+   .button--label-mask {
+    display: inline-block;
+    position: relative;
+    overflow: clip;
+    vertical-align: top;
+  }
+  
+  .button--label-inner,
+  .button--label-copy {
+    display: block;
+    line-height: inherit;
+    transition: transform var(--ki-button-duration, 0.545s) cubic-bezier(0.625, 0.05, 0, 1);
+  }
+  
+  .button--label-copy {
+    position: absolute;
+    inset: 100% 0rem auto;
+    pointer-events: none;
+  }
+  
+  [data-ki-button][data-ki-hover="true"] .button--label-inner,
+  [data-ki-button][data-ki-hover="true"] .button--label-copy {
+    transform: translateY(-100%);
+  }
+  
+  [data-ki-button] [data-ki-button-icon] {
+    transition: scale var(--ki-button-duration, 0.545s) cubic-bezier(0.625, 0.05, 0, 1);
+  }
+  
+  [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
+    scale: 0.6;
+  }
+  
+  /* Runtime-only spans: keep whitespace, inline markup, links and natural wrapping. */
+  .text--word {
+    display: inline-block;
+    vertical-align: baseline;
+  }
+  
+  /* Clip only the moving decorative background, preserving the native overlap. */
+  [data-ki-footer][data-ki-footer-ready="true"] {
+    overflow: clip;
+  }
+  
+  @media (prefers-reduced-motion: reduce) {
+    [data-ki-button] .button--label-inner,
+    [data-ki-button] .button--label-copy,
+    [data-ki-button] [data-ki-button-icon] {
+      transition: none;
+      transform: none;
+      scale: none;
+    }
+  
+    [data-ki-button] .button--label-copy {
+      visibility: hidden;
+    }
+  }
+  
+  /* Browser printing and Webflow's editing canvas always show the final state. */
+  @media print {
+    .text--word,
+    [data-ki-reveal],
+    [data-ki-footer-part] {
+      opacity: 1 !important;
+      transform: none !important;
+    }
+    .button--label-copy { display: none; }
+  }
+  
