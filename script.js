@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.1. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.3. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.1';
+    var VERSION = '1.3.3';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -28,12 +28,16 @@
     var booted = false, queued = false, sdkPromise;
     var errors = [];
     var introQueue = [], loaderState = null, loaderDone = false, loaderWatchdog = 0;
-    var loaderAllowed = !editing() && !reduce.matches && !window.location.hash;
+    var introPrepared = false, introStarted = false, introAborted = false;
+    var introAllowed = !editing() && !reduce.matches;
+    var loaderAllowed = introAllowed && !window.location.hash;
     // This same external file can run in head; no inline bootstrap is needed.
-    if (loaderAllowed) {
-      document.documentElement.setAttribute('data-loading-state','pending');
-      loaderWatchdog = setTimeout(function () { finishLoader(); }, config.loaderTimeout * 1000);
-    } else loaderDone = true;
+    if (introAllowed) {
+      document.documentElement.setAttribute('data-intro-state','pending');
+      loaderWatchdog = setTimeout(function () { abortIntro(); finishLoader(); }, config.loaderTimeout * 1000);
+    } else introAborted = true;
+    if (loaderAllowed) document.documentElement.setAttribute('data-loading-state','pending');
+    else loaderDone = true;
     var q = function (scope, selector) {
       var list = Array.from(scope.querySelectorAll(selector));
       if (scope.nodeType === 1 && scope.matches(selector)) list.unshift(scope);
@@ -112,7 +116,28 @@
       });
     }
     function afterIntro(play) {
-      if (loaderDone) play(); else introQueue.push(play);
+      if (introAborted) return;
+      if (introStarted) play(); else introQueue.push(play);
+    }
+    function startIntro() {
+      if (introAborted || introStarted || !loaderDone || !introPrepared) return;
+      introStarted = true;
+      if (loaderWatchdog) { clearTimeout(loaderWatchdog); loaderWatchdog = 0; }
+      // Remove the visibility guard and apply every initial animation state in
+      // the same JavaScript task, before the browser can paint the final content.
+      document.documentElement.removeAttribute('data-intro-state');
+      var waiting = introQueue.splice(0);
+      waiting.forEach(function (play) { safely('intro',play); });
+    }
+    function abortIntro() {
+      introAborted = true;
+      if (loaderWatchdog) { clearTimeout(loaderWatchdog); loaderWatchdog = 0; }
+      document.documentElement.removeAttribute('data-intro-state');
+      introQueue.length = 0;
+      finishNavIntros();
+      Array.from(textSplits.values()).forEach(function (state) {
+        if (state.options.load) finishText(state);
+      });
     }
     function finishNavIntros() {
       Array.from(navIntros.values()).forEach(function (state) { state.finish(); });
@@ -301,7 +326,6 @@
       }
     }
     function finishLoader() {
-      if (loaderWatchdog) { clearTimeout(loaderWatchdog); loaderWatchdog = 0; }
       if (loaderDone) return;
       var state = loaderState;
       loaderDone = true;
@@ -320,8 +344,7 @@
         else document.body.setAttribute('aria-busy',state.busy);
         state.cleanups.forEach(function (cleanup) { cleanup(); });
       }
-      var waiting = introQueue.splice(0);
-      waiting.forEach(function (play) { safely('intro',play); });
+      startIntro();
       document.dispatchEvent(new CustomEvent('kitown:loading-complete'));
     }
     function initLoader() {
@@ -363,18 +386,19 @@
       function onKey(event) {
         if (event.key === 'Escape' || event.key === 'Tab') {
           if (event.key === 'Escape') event.preventDefault();
-          finishLoader();
+          abortIntro(); finishLoader();
         }
       }
-      function onResize() { if (window.innerWidth !== width) finishLoader(); }
-      function onVisibility() { if (document.hidden) finishLoader(); }
+      function onResize() { if (window.innerWidth !== width) { abortIntro(); finishLoader(); } }
+      function onVisibility() { if (document.hidden) { abortIntro(); finishLoader(); } }
+      function onPageHide() { abortIntro(); finishLoader(); }
       document.addEventListener('keydown',onKey,true);
       window.addEventListener('resize',onResize,{passive:true});
       document.addEventListener('visibilitychange',onVisibility);
-      window.addEventListener('pagehide',finishLoader,{once:true});
+      window.addEventListener('pagehide',onPageHide,{once:true});
       state.cleanups.push(function () {
         document.removeEventListener('keydown',onKey,true); window.removeEventListener('resize',onResize);
-        document.removeEventListener('visibilitychange',onVisibility); window.removeEventListener('pagehide',finishLoader);
+        document.removeEventListener('visibilitychange',onVisibility); window.removeEventListener('pagehide',onPageHide);
       });
       var loaded = 0, total = image ? 2 : 1;
       function progress() {
@@ -423,7 +447,7 @@
       }).then(function () {
         if (state.done) return;
         return stage(root,[{opacity:1},{opacity:0}],{duration:config.loaderExit * 1000});
-      }).then(function () { if (!state.done) finishLoader(); }).catch(function () { finishLoader(); });
+      }).then(function () { if (!state.done) finishLoader(); }).catch(function () { abortIntro(); finishLoader(); });
     }
     function initCounters(scope) {
       q(scope, '[data-animation="counter"],[data-ki-counter]').forEach(function (el) {
@@ -490,6 +514,7 @@
       q(scope,'[data-animation],[data-ki-reveal]').forEach(function (el) {
         if (reveals.has(el) || disabled(el)) return;
         var hook = el.getAttribute('data-animation') || '';
+        if (introAborted && /^(load|load-split|load-nav)$/.test(hook)) { reveals.add(el); return; }
         if (el.matches('[data-ki-nav]') && hook === 'load-nav') {
           reveals.add(el); afterIntro(function () { navReveal(el); }); return;
         }
@@ -709,7 +734,7 @@
         function scrollState() {
           scrollFrame = 0;
           var rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-          var scrolled = window.scrollY > number(nav, 'nav-threshold', 2, 0, 20) * rootSize;
+          var scrolled = mobile.matches && window.scrollY > number(nav, 'nav-threshold', 2, 0, 20) * rootSize;
           nav.classList.toggle('is--scrolled', scrolled);
           nav.setAttribute('data-ki-scrolled', String(scrolled));
         }
@@ -805,7 +830,10 @@
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         });
-        mobile.addEventListener('change', function () { if (!mobile.matches) setOpen(false, false, true); });
+        mobile.addEventListener('change', function () {
+          if (!mobile.matches) setOpen(false, false, true);
+          scrollState();
+        });
         reduce.addEventListener('change', function () { if (reduce.matches) { setIcon(open,true); if (visible) setOpen(open,false,true); } });
         window.addEventListener('pagehide', function () { setOpen(false, false, true); });
       });
@@ -907,7 +935,8 @@
       safely('Vimeo', function () { initVideos(document); });
       var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
       Promise.race([fonts, new Promise(function (resolve) { setTimeout(resolve, 1000); })]).then(function () {
-        refresh(); document.dispatchEvent(new CustomEvent('kitown:motion-ready'));
+        refresh(); introPrepared = true; startIntro();
+        document.dispatchEvent(new CustomEvent('kitown:motion-ready'));
       });
       window.addEventListener('resize', refreshObserverGeometry, {passive:true});
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', reflowTexts);
@@ -926,6 +955,7 @@
     }
     reduce.addEventListener('change', function () {
       if (reduce.matches) {
+        abortIntro();
         finishLoader();
         finishNavIntros();
         active.forEach(function (animation) { animation.cancel(); });

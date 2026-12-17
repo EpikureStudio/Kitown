@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.3.1. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.3. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -44,8 +44,12 @@
    .counter--source { position:absolute; width:.0625rem; height:.0625rem; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
    .counter--measure { visibility:hidden; }
    .counter--visual { position:absolute; inset:0rem; pointer-events:none; }
-   /* The native is--scrolled combo owns colour; the external file owns its transition. */
-   [data-ki-nav] { transition:background-color .4s ease,box-shadow .4s ease; }
+   /* Mirror native navbar positioning so the hosted file also works before republishing.
+      The native is--scrolled combo owns colour; its state applies on tablet/mobile only. */
+   .navbar[data-ki-nav] { position:absolute; transition:background-color .4s ease,box-shadow .4s ease; }
+   @media screen and (max-width:61.9375rem) {
+     .navbar[data-ki-nav] { position:fixed; }
+   }
    [data-ki-nav].is--scrolled { box-shadow:0rem .0625rem 0rem rgba(255,255,255,.08); }
    [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
    [data-ki-nav] .menu--to-open,[data-ki-nav] .menu--to-close { pointer-events:none; }
@@ -89,15 +93,24 @@
    
    /* The loader layout is native Webflow. Only runtime visibility is external.
       Loading script.js synchronously in head avoids a pre-intro content flash. */
+   html[data-intro-state="pending"] [data-animation="load-nav"],
+   html[data-intro-state="pending"] [data-animation="load-split"],
+   html[data-intro-state="pending"] [data-animation="load"] { visibility:hidden; }
    html[data-loading-state] .loading--screen { display:flex; }
    html[data-loading-state="pending"] .loading--media-wrapper { visibility:hidden; }
    html[data-loading-state] { cursor:progress; }
    [data-menu-line] { vector-effect:non-scaling-stroke; }
    @media (prefers-reduced-motion:reduce) {
+     html[data-intro-state="pending"] [data-animation="load-nav"],
+     html[data-intro-state="pending"] [data-animation="load-split"],
+     html[data-intro-state="pending"] [data-animation="load"] { visibility:visible !important; }
      html[data-loading-state] .loading--screen { display:none !important; }
      html[data-loading-state] { cursor:auto; }
    }
    @media print {
+     html[data-intro-state="pending"] [data-animation="load-nav"],
+     html[data-intro-state="pending"] [data-animation="load-split"],
+     html[data-intro-state="pending"] [data-animation="load"] { visibility:visible !important; }
      .loading--screen { display:none !important; }
      .text--line-mask { overflow:visible !important; }
      .text--line { transform:none !important; }
