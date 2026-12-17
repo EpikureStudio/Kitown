@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.3.0. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.1. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -50,6 +50,8 @@
    [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
    [data-ki-nav] .menu--to-open,[data-ki-nav] .menu--to-close { pointer-events:none; }
    [data-ki-nav] .nav--menu { overscroll-behavior:contain; }
+   /* Runtime-only masks for the stagger after loading; native DOM stays in place. */
+   .nav--intro-mask { overflow:clip; }
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right { pointer-events:none; }
    /* Keyboard states also work without hover or motion. */
@@ -57,6 +59,8 @@
      outline:.125rem solid currentColor; outline-offset:.25rem;
    }
    @media (prefers-reduced-motion:reduce) {
+     .nav--intro-mask { overflow:visible; }
+     .nav--intro-item { transform:none !important; opacity:1 !important; }
      [data-ki-button][data-ki-hover] .button--label-inner,[data-ki-button][data-ki-hover] .button--label-copy,
      [data-ki-button][data-ki-hover] [data-ki-button-icon],[data-ki-footer] [data-ki-footer-arrow],
      [data-ki-footer] .social--icon,[data-ki-footer] .social--link,[data-ki-nav] {
@@ -66,6 +70,8 @@
      [data-ki-footer] [data-ki-footer-arrow] { transform:none; }
    }
    @media print {
+     .nav--intro-mask { overflow:visible; }
+     .nav--intro-item { transform:none !important; opacity:1 !important; }
      .text--line,[data-ki-reveal],[data-ki-footer-part] { opacity:1 !important; transform:none !important; }
      .button--label-copy { display:none; }
      [data-ki-footer-background] { opacity:1 !important; }

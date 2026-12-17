@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.1. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.0';
+    var VERSION = '1.3.1';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -12,6 +12,7 @@
     var defaults = {
       duration: 1, delay: 0, stagger: 0.0625, distance: 1.5,
       start: 88, buttonDuration: 0.545, footerDuration: 1.05,
+      navDuration: 1, navDelay: 0.1, navStagger: 0.0625,
       footerStagger: 0.12, menuDuration: 0.65, menuIconDuration: 0.5, loaderDuration: 1.6, loaderExit: 0.35, loaderScale: 0.2, loaderTimeout: 8, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
     };
     var config = Object.assign({}, defaults, window.KitownMotionConfig || {});
@@ -19,6 +20,7 @@
     var hover = window.matchMedia('(hover: hover) and (pointer: fine)');
     var active = new Set();
     var textSplits = new Map(), counterStates = new Map(), counters = new WeakSet();
+    var navIntros = new Map();
     var splitRegistered = false;
     var buttons = new WeakSet(), reveals = new WeakSet(), footers = new WeakSet();
     var navs = new WeakSet(), skips = new WeakSet(), videos = new WeakSet();
@@ -111,6 +113,87 @@
     }
     function afterIntro(play) {
       if (loaderDone) play(); else introQueue.push(play);
+    }
+    function finishNavIntros() {
+      Array.from(navIntros.values()).forEach(function (state) { state.finish(); });
+    }
+    function navReveal(nav) {
+      if (navIntros.has(nav) || !nav.isConnected || reduce.matches || disabled(nav) ||
+          /^(opening|open|closing)$/.test(nav.getAttribute('data-ki-menu-state') || '') ||
+          nav.getAttribute('data-menu-open') === 'true' || nav.contains(document.activeElement)) return;
+      var duration = Math.max(0,Math.min(5,Number(config.navDuration) || 0));
+      if (!duration) return;
+      var delay = Math.max(0,Math.min(3,Number(config.navDelay) || 0));
+      var stagger = Math.max(0,Math.min(0.5,Number(config.navStagger) || 0));
+      var items = [], seen = new Set();
+      function visible(el) {
+        if (!el || !el.getClientRects().length) return false;
+        for (var parent = el; parent; parent = parent.parentElement) {
+          var cs = getComputedStyle(parent);
+          if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || Number.parseFloat(cs.opacity) === 0) return false;
+          if (parent === nav) break;
+        }
+        return true;
+      }
+      function add(target,mask,offset,travel) {
+        if (!target || !mask || target === mask || !nav.contains(mask) || seen.has(target) || !visible(target)) return;
+        seen.add(target); items.push({target:target,mask:mask,delay:offset,travel:travel});
+      }
+      var brand = nav.querySelector('.nav--brand');
+      if (brand) add(brand.querySelector('img,svg') || brand.firstElementChild,brand,delay,120);
+      var links = Array.from(nav.querySelectorAll('.nav--menu--left [data-ki-button],.nav--menu--left [data-animation="button"]')).filter(visible);
+      links.forEach(function (link,i) { add(link,link.closest('.button--wrapper'),delay + 0.1 + i * stagger,200); });
+      var tail = delay + 0.1 + Math.max(0,links.length - 1) * stagger;
+      Array.from(nav.querySelectorAll('.nav--menu--right [data-ki-button],.nav--menu--right [data-animation="button"]')).filter(visible).forEach(function (link,i) {
+        add(link,link.closest('.button--wrapper'),tail + i * stagger,120);
+      });
+      var toggle = nav.querySelector('[data-ki-menu-toggle],.menu--trigger');
+      if (toggle) add(toggle.querySelector('.menu--to-open'),toggle,links.length ? tail + 0.1 : delay + 0.1,120);
+      if (!items.length) return;
+      var state = {animations:[],masks:new Map(),targets:new Map(),remaining:0,done:false};
+      var width = window.innerWidth;
+      function finish() {
+        if (state.done) return;
+        state.done = true; navIntros.delete(nav);
+        state.animations.forEach(function (animation) { animation.cancel(); });
+        state.masks.forEach(function (existed,mask) { if (!existed) mask.classList.remove('nav--intro-mask'); });
+        state.targets.forEach(function (existed,target) { if (!existed) target.classList.remove('nav--intro-item'); });
+        nav.removeEventListener('focusin',finish); nav.removeEventListener('click',finish,true);
+        window.removeEventListener('resize',resize); window.removeEventListener('pagehide',finish);
+        window.removeEventListener('beforeprint',finish); document.removeEventListener('visibilitychange',visibility);
+      }
+      function resize() { if (window.innerWidth !== width) finish(); }
+      function visibility() { if (document.hidden) finish(); }
+      state.finish = finish; navIntros.set(nav,state);
+      nav.addEventListener('focusin',finish); nav.addEventListener('click',finish,true);
+      window.addEventListener('resize',resize,{passive:true}); window.addEventListener('pagehide',finish);
+      window.addEventListener('beforeprint',finish); document.addEventListener('visibilitychange',visibility);
+      items.forEach(function (item) {
+        if (!state.masks.has(item.mask)) state.masks.set(item.mask,item.mask.classList.contains('nav--intro-mask'));
+        state.targets.set(item.target,item.target.classList.contains('nav--intro-item'));
+        item.mask.classList.add('nav--intro-mask'); item.target.classList.add('nav--intro-item');
+        var cs = getComputedStyle(item.target), frames;
+        if (!cs.transform || cs.transform === 'none') {
+          frames = [{transform:'translateY(' + item.travel + '%) rotate(0.001deg)'},{transform:'translateY(0%) rotate(0deg)'}];
+        } else {
+          // Preserve any native local transform instead of replacing it.
+          frames = [{opacity:0},{opacity:cs.opacity}];
+        }
+        var animation = animate(item.target,frames,{duration:duration * 1000,delay:item.delay * 1000,
+          easing:'cubic-bezier(0.16,1,0.35,1)',fill:'backwards'});
+        if (!animation) return;
+        state.animations.push(animation);
+        var onfinish = animation.onfinish, oncancel = animation.oncancel;
+        function settled(previous) {
+          if (previous) previous.call(animation);
+          if (state.done) return;
+          state.remaining--; if (!state.remaining) finish();
+        }
+        animation.onfinish = function () { settled(onfinish); };
+        animation.oncancel = function () { settled(oncancel); };
+      });
+      state.remaining = state.animations.length;
+      if (!state.remaining) finish();
     }
     // The reference's ease-secondary is cubic-bezier(.16,1,.35,1).
     // GSAP accepts an ease function, so CustomEase is not loaded again.
@@ -408,7 +491,7 @@
         if (reveals.has(el) || disabled(el)) return;
         var hook = el.getAttribute('data-animation') || '';
         if (el.matches('[data-ki-nav]') && hook === 'load-nav') {
-          reveals.add(el); afterIntro(function () { fade(el,0,true); }); return;
+          reveals.add(el); afterIntro(function () { navReveal(el); }); return;
         }
         if (el.closest('[data-animation="loading"],[data-ki-slider],[data-ki-footer]') ||
             el.matches('[data-ki-process-image],[data-ki-stat-image],[data-animation="counter"],[data-ki-counter],[data-animation="button-label"],[data-ki-button-label]') ||
@@ -844,6 +927,7 @@
     reduce.addEventListener('change', function () {
       if (reduce.matches) {
         finishLoader();
+        finishNavIntros();
         active.forEach(function (animation) { animation.cancel(); });
         finishAllText();
         Array.from(counterStates.values()).forEach(function (state) { state.finish(); }); active.clear();
