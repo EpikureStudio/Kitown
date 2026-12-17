@@ -1,18 +1,18 @@
-/* Kitown — common runtime, v1.0.0. No GSAP, SplitText or smooth-scroll dependency.
-   Includes the existing accessible navbar/skip link/Vimeo behaviour, migrated
-   from Home's former inline script. Remove that legacy block when installing. */
+/* Kitown — common runtime, v1.1.0. No GSAP, SplitText or smooth-scroll dependency.
+   Standalone external file: includes navbar open/close, keyboard focus, skip link
+   and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.0.0';
-    if (window.KitownMotion && window.KitownMotion.version === VERSION) {
+    var VERSION = '1.1.0';
+    if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
     }
   
     var defaults = {
-      duration: 0.8, delay: 0, stagger: 0.085, distance: 1.25,
+      duration: 1.05, delay: 0, stagger: 0.14, distance: 1.5,
       start: 88, buttonDuration: 0.545, footerDuration: 1.05,
-      footerStagger: 0.12, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
+      footerStagger: 0.12, menuDuration: 0.65, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
     };
     var config = Object.assign({}, defaults, window.KitownMotionConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -32,7 +32,8 @@
       try {
         return document.documentElement.classList.contains('w-editor') ||
           document.documentElement.hasAttribute('data-wf-design-mode') ||
-          !!(window.Webflow && typeof window.Webflow.env === 'function' && window.Webflow.env());
+          !!(window.Webflow && typeof window.Webflow.env === 'function' &&
+            (window.Webflow.env('design') || window.Webflow.env('editor')));
       } catch (_) { return false; }
     }
     function disabled(el) {
@@ -131,7 +132,7 @@
       }
       var words = splitWords(el);
       if (!words.length) return;
-      var mode = el.getAttribute('data-ki-split') || 'lines';
+      var mode = el.getAttribute('data-ki-split') || (/^H[1-6]$/.test(el.tagName) ? 'words' : 'lines');
       var tops = [], groups = new Map();
       words.forEach(function (word, index) {
         var top = word.getBoundingClientRect().top;
@@ -140,15 +141,18 @@
         groups.set(word, mode === 'words' ? index : line);
       });
       var count = mode === 'words' ? words.length : tops.length;
-      var stagger = Math.min(number(el, 'stagger', config.stagger, 0, 0.5), 1.2 / Math.max(1, count - 1));
+      var stagger = Math.min(number(el, 'stagger', mode === 'words' ? 0.055 : config.stagger, 0, 0.5), 1.3 / Math.max(1, count - 1));
       var duration = number(el, 'duration', config.duration, 0, 5) * 1000;
       var delay = number(el, 'delay', config.delay, 0, 3);
       var distance = number(el, 'distance', config.distance, 0, 6);
+      var withinLine = new Map();
       words.forEach(function (word) {
+        var group = groups.get(word), inLine = withinLine.get(group) || 0;
+        withinLine.set(group, inLine + 1);
         animate(word, [
           {opacity: 0, transform: 'translateY(' + distance + 'rem)'},
           {opacity: 1, transform: 'translateY(0rem)'}
-        ], {duration: duration, delay: (delay + groups.get(word) * stagger) * 1000});
+        ], {duration: duration, delay: (delay + group * stagger + (mode === 'lines' ? Math.min(inLine * 0.012, 0.12) : 0)) * 1000});
       });
     }
     function imageReveal(el) {
@@ -159,7 +163,8 @@
       q(scope, '[data-ki-reveal],[data-animation]').forEach(function (el) {
         if (reveals.has(el) || disabled(el)) return;
         // These two modules own their descendants; no nested duplicate fades.
-        if (el.closest('[data-ki-slider],[data-ki-footer]')) return;
+        if (el.closest('[data-ki-slider],[data-ki-footer]') || el.matches('[data-ki-nav]') ||
+          el.matches('[data-ki-process-image]')) return;
         var owner = el.parentElement && el.parentElement.closest('[data-ki-reveal="group"],[data-animation="fade-stagger"]');
         if (owner) return;
         reveals.add(el);
@@ -184,16 +189,20 @@
         var label = button.querySelector('[data-ki-button-label]');
         if (!label || label.querySelector('a,button,input')) return;
         buttons.add(button);
-        var inner = document.createElement('span'); inner.className = 'button--label-inner';
-        while (label.firstChild) inner.appendChild(label.firstChild);
-        var copy = document.createElement('span'); copy.className = 'button--label-copy';
-        copy.textContent = inner.textContent; copy.setAttribute('aria-hidden', 'true');
-        label.classList.add('button--label-mask'); label.append(inner, copy);
+        var footerLink = !!button.closest('[data-ki-footer]');
+        button.setAttribute('data-ki-button-mode', footerLink ? 'footer' : 'roll');
+        if (!footerLink) {
+          var inner = document.createElement('span'); inner.className = 'button--label-inner';
+          while (label.firstChild) inner.appendChild(label.firstChild);
+          var copy = document.createElement('span'); copy.className = 'button--label-copy';
+          copy.textContent = inner.textContent; copy.setAttribute('aria-hidden', 'true');
+          label.classList.add('button--label-mask'); label.append(inner, copy);
+        }
         button.style.setProperty('--ki-button-duration', number(button, 'duration', config.buttonDuration, 0, 3) + 's');
         function paint() {
           var keyboardFocus = false;
           try { keyboardFocus = button.matches(':focus-visible'); } catch (_) { /* older browser */ }
-          button.setAttribute('data-ki-hover', String(!reduce.matches &&
+          button.setAttribute('data-ki-hover', String(
             ((hover.matches && button.matches(':hover')) || keyboardFocus)));
         }
         ['pointerenter','pointerleave','focus','blur'].forEach(function (event) { button.addEventListener(event, paint); });
@@ -205,49 +214,45 @@
         if (footers.has(footer) || disabled(footer)) return;
         footers.add(footer);
         var card = footer.querySelector('[data-ki-footer-card]') || footer;
-        var parts = Array.from(footer.querySelectorAll('[data-ki-footer-part]'));
+        var parts = Array.from(footer.querySelectorAll('[data-ki-footer-part]')).filter(function (part) {
+          return !part.parentElement.closest('[data-ki-footer-part]');
+        });
         observe(card, function () {
           parts.forEach(function (part, index) {
-            var distance = number(footer, 'distance', 1.5, 0, 6);
-            animate(part, [{opacity: 0, transform: 'translateY(' + distance + 'rem)'},
+            animate(part, [{opacity: 0, transform: 'translateY(1.5rem)'},
               {opacity: 1, transform: 'translateY(0rem)'}], {
               duration: number(footer, 'duration', config.footerDuration, 0, 5) * 1000,
               delay: (number(footer, 'delay', 0, 0, 3) + index * number(footer, 'stagger', config.footerStagger, 0, 0.5)) * 1000
             });
           });
-        });
-        var background = footer.querySelector('[data-ki-footer-background]');
-        if (!background) return;
-        var frame = 0, watching = false;
-        function update() {
-          frame = 0;
-          if (reduce.matches || !hover.matches || disabled(footer)) {
-            background.style.removeProperty('translate'); background.style.removeProperty('scale');
-            footer.removeAttribute('data-ki-footer-ready'); return;
+          if (background && !(wide && wide.matches && hover.matches)) {
+            animate(background, [{transform:'scale(1.065)'},{transform:'scale(1)'}], {duration:1300,delay:0});
           }
-          var rect = card.getBoundingClientRect();
-          var progress = Math.max(0, Math.min(1, (window.innerHeight - rect.top) / Math.max(1, rect.height)));
-          // Scale and translate cancel at the final position; final crop is native.
-          var remaining = 1 - progress;
-          footer.setAttribute('data-ki-footer-ready', 'true');
-          background.style.translate = '0 ' + (-3 * remaining).toFixed(3) + '%';
-          background.style.scale = String(1 + 0.06 * remaining);
+        });
+        // The editable Webflow image remains the only asset source. A fixed
+        // background on its decorative wrapper reproduces the reference's reveal.
+        var background = footer.querySelector('[data-ki-footer-background]');
+        var media = footer.querySelector('[data-ki-footer-media]');
+        if (!background || !media) return;
+        var wide = window.matchMedia('(min-width: 62rem)');
+        function paintBackground() {
+          var src = background.currentSrc || background.getAttribute('src');
+          var enabled = !reduce.matches && hover.matches && wide.matches &&
+            background.complete && background.naturalWidth > 0 && !!src;
+          if (enabled) {
+            media.style.backgroundImage = 'url(' + JSON.stringify(src) + ')';
+            footer.setAttribute('data-ki-footer-ready', 'true');
+          } else {
+            footer.removeAttribute('data-ki-footer-ready');
+            media.style.removeProperty('background-image');
+          }
         }
-        function request() { if (!frame) frame = requestAnimationFrame(update); }
-        function watch(value) {
-          if (watching === value) return;
-          watching = value;
-          if (value) window.addEventListener('scroll', request, {passive: true});
-          else window.removeEventListener('scroll', request);
-          request();
-        }
-        if ('IntersectionObserver' in window) {
-          var observer = new IntersectionObserver(function (entries) { watch(entries[0].isIntersecting); });
-          observer.observe(footer); cleanups.push(function () { observer.disconnect(); });
-        } else watch(true);
-        window.addEventListener('resize', request, {passive: true});
-        reduce.addEventListener('change', request); hover.addEventListener('change', request);
-        cleanups.push(function () { watch(false); if (frame) cancelAnimationFrame(frame); });
+        background.addEventListener('load', paintBackground);
+        window.addEventListener('resize', paintBackground, {passive: true});
+        reduce.addEventListener('change', paintBackground);
+        hover.addEventListener('change', paintBackground);
+        wide.addEventListener('change', paintBackground);
+        paintBackground();
       });
     }
     function initNavigation(scope) {
@@ -262,54 +267,159 @@
         });
       });
       q(scope, '[data-ki-nav],.navbar').forEach(function (nav) {
-        if (navs.has(nav)) return;
+        if (navs.has(nav) || editing()) return;
         var trigger = nav.querySelector('[data-ki-menu-toggle],.menu--trigger');
         var menu = nav.querySelector('[data-ki-menu],.nav--menu');
         if (!trigger || !menu) return;
         navs.add(nav);
         var mobile = window.matchMedia('(max-width: 61.9375rem)');
-        var open = false, oldOverflow = '', inerted = [];
+        var open = false, visible = false, locked = false, oldOverflow = '', inerted = [];
+        var generation = 0, menuAnimations = [], scrollFrame = 0;
         var oldRole = nav.getAttribute('role');
+        var brand = nav.querySelector('.nav--brand'), pinned = [];
+        var panel = nav.querySelector('.navbar--bg');
+        var groups = Array.from(nav.querySelectorAll('.nav--menu--left,.nav--menu--right'));
         function links() {
           return Array.from(nav.querySelectorAll('a[href],button,[tabindex="0"]')).filter(function (el) {
-            return !el.disabled && el.getClientRects().length > 0;
+            return !el.disabled && !el.closest('[inert]') && el.getClientRects().length > 0;
           });
         }
         function paint() {
           nav.querySelectorAll('.navbar--bg,.nav--menu,.nav--menu--left,.nav--menu--right,.nav--brand,.menu--trigger').forEach(function (el) {
-            el.classList.toggle('is--open', open);
+            el.classList.toggle('is--open', visible);
           });
           var iconOpen = nav.querySelector('.menu--to-open'), iconClose = nav.querySelector('.menu--to-close');
           if (iconOpen) iconOpen.classList.toggle('is--hidden', open);
           if (iconClose) iconClose.classList.toggle('is--visible', open);
         }
-        function setOpen(value, restoreFocus) {
-          value = Boolean(value && mobile.matches);
-          if (value === open) return;
-          open = value; nav.setAttribute('data-menu-open', String(open)); paint();
-          trigger.setAttribute('aria-expanded', String(open));
-          trigger.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
-          if (open) {
-            oldOverflow = document.body.style.overflow; document.body.style.overflow = 'hidden';
-            nav.setAttribute('role', 'dialog'); nav.setAttribute('aria-modal', 'true');
-            for (var branch = nav; branch.parentElement; branch = branch.parentElement) {
-              Array.from(branch.parentElement.children).forEach(function (sibling) {
-                if (sibling !== branch) { inerted.push([sibling, sibling.inert]); sibling.inert = true; }
-              });
-            }
-            var first = links().find(function (el) { return el !== trigger; });
-            if (first) first.focus();
-          } else {
-            document.body.style.overflow = oldOverflow;
-            if (oldRole === null) nav.removeAttribute('role'); else nav.setAttribute('role', oldRole);
-            nav.removeAttribute('aria-modal');
-            inerted.forEach(function (entry) { entry[0].inert = entry[1]; }); inerted = [];
-            if (restoreFocus) trigger.focus();
+        function pinHeader() {
+          if (pinned.length) return;
+          var rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+          [brand, trigger].filter(Boolean).forEach(function (el) {
+            var rect = el.getBoundingClientRect();
+            var previous = {};
+            ['top','left','right'].forEach(function (key) { previous[key] = el.style[key]; });
+            pinned.push([el, previous]);
+            el.style.top = rect.top / rootSize + 'rem';
+            el.style.left = rect.left / rootSize + 'rem';
+            el.style.right = 'auto';
+          });
+        }
+        function unpinHeader() {
+          pinned.forEach(function (entry) {
+            Object.keys(entry[1]).forEach(function (key) { entry[0].style[key] = entry[1][key]; });
+          });
+          pinned = [];
+        }
+        function lock() {
+          if (locked) return;
+          locked = true; oldOverflow = document.body.style.overflow;
+          document.body.style.overflow = 'hidden';
+          nav.setAttribute('role', 'dialog'); nav.setAttribute('aria-modal', 'true');
+          for (var branch = nav; branch.parentElement; branch = branch.parentElement) {
+            Array.from(branch.parentElement.children).forEach(function (sibling) {
+              if (sibling !== branch && !/^(SCRIPT|STYLE|LINK)$/.test(sibling.tagName)) {
+                inerted.push([sibling, sibling.inert]); sibling.inert = true;
+              }
+            });
           }
         }
-        nav.setAttribute('data-menu-open', 'false'); paint();
+        function unlock() {
+          if (!locked) return;
+          locked = false; document.body.style.overflow = oldOverflow;
+          if (oldRole === null) nav.removeAttribute('role'); else nav.setAttribute('role', oldRole);
+          nav.removeAttribute('aria-modal');
+          inerted.forEach(function (entry) { entry[0].inert = entry[1]; }); inerted = [];
+        }
+        function scrollState() {
+          scrollFrame = 0;
+          var rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+          var scrolled = window.scrollY > number(nav, 'nav-threshold', 2, 0, 20) * rootSize;
+          nav.classList.toggle('is--scrolled', scrolled);
+          nav.setAttribute('data-ki-scrolled', String(scrolled));
+        }
+        function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
+        function setOpen(value, restoreFocus, instant) {
+          value = Boolean(value && mobile.matches);
+          if (value === open && !(instant && visible)) return;
+          var wasVisible = visible, myGeneration = ++generation;
+          var fromClip = panel && wasVisible ? getComputedStyle(panel).clipPath : 'inset(0rem 0rem 100% 0rem)';
+          var starts = groups.map(function (group) {
+            var cs = getComputedStyle(group);
+            return wasVisible ? {opacity: cs.opacity, transform: cs.transform} : {opacity: 0, transform: 'translateY(1.25rem)'};
+          });
+          menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
+          if (value && !wasVisible) pinHeader();
+          open = value; visible = open || wasVisible;
+          nav.setAttribute('data-menu-open', String(open));
+          nav.setAttribute('data-ki-menu-state', open ? 'opening' : 'closing');
+          trigger.setAttribute('aria-expanded', String(open));
+          trigger.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+          if (open) lock(); else {
+            unlock();
+            if (restoreFocus) trigger.focus({preventScroll: true});
+          }
+          groups.forEach(function (group) { group.inert = !open; });
+          paint();
+          var duration = number(nav, 'menu-duration', config.menuDuration, 0, 2) * 1000;
+          function finish() {
+            if (generation !== myGeneration) return;
+            visible = open; paint();
+            nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
+            menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
+            if (!open) {
+              groups.forEach(function (group) { group.inert = false; });
+              unpinHeader();
+            }
+          }
+          if (instant || reduce.matches || !mobile.matches || !duration || !panel) { finish(); }
+          else {
+            var panelAnimation = animate(panel, [
+              {clipPath: fromClip === 'none' ? 'inset(0rem)' : fromClip},
+              {clipPath: open ? 'inset(0rem)' : 'inset(0rem 0rem 100% 0rem)'}
+            ], {duration: open ? duration : duration * 0.8, delay: 0, fill: 'both'});
+            groups.forEach(function (group, i) {
+              var animation = animate(group, [starts[i], {
+                opacity: open ? 1 : 0,
+                transform: open ? 'translateY(0rem)' : 'translateY(-0.5rem)'
+              }], {duration: duration * (open ? 0.7 : 0.45),
+                delay: open ? duration * 0.18 + i * 75 : 0, fill: 'both'});
+              if (animation) menuAnimations.push(animation);
+            });
+            if (panelAnimation) {
+              menuAnimations.push(panelAnimation);
+              // Groups finish before the background; closing keeps native display
+              // classes until the last frame. A generation token handles rapid taps.
+              var oldFinish = panelAnimation.onfinish;
+              panelAnimation.onfinish = function () { if (oldFinish) oldFinish(); finish(); };
+            } else finish();
+          }
+          if (open) {
+            var first = links().find(function (el) { return el !== trigger; });
+            if (first) first.focus({preventScroll: true});
+          }
+        }
+        nav.setAttribute('data-menu-open', 'false'); nav.setAttribute('data-ki-menu-state', 'closed');
+        trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-label', 'Open navigation');
+        paint(); scrollState();
+        window.addEventListener('scroll', requestScroll, {passive: true});
         trigger.addEventListener('click', function () { setOpen(!open, true); });
-        menu.addEventListener('click', function (event) { if (event.target.closest('a[href]')) setOpen(false, false); });
+        menu.addEventListener('click', function (event) {
+          var link = event.target.closest('a[href]');
+          if (!link) return;
+          if (open) setOpen(false, true);
+          // Native scroll-margin on sections keeps anchors below the fixed header.
+          // Handle same-page menu links before Webflow's document-level handler.
+          var url;
+          try { url = new URL(link.href, window.location.href); } catch (_) { return; }
+          if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash || url.hash === '#') return;
+          var target;
+          try { target = document.getElementById(decodeURIComponent(url.hash.slice(1))); } catch (_) { return; }
+          if (!target) return;
+          event.preventDefault(); event.stopPropagation();
+          if (window.location.hash !== url.hash) window.history.pushState(null, '', url.hash);
+          target.scrollIntoView({block:'start', behavior:reduce.matches ? 'auto' : 'smooth'});
+        });
         nav.addEventListener('keydown', function (event) {
           if (!open) return;
           if (event.key === 'Escape') { event.preventDefault(); setOpen(false, true); return; }
@@ -319,8 +429,9 @@
           if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         });
-        mobile.addEventListener('change', function () { if (!mobile.matches) setOpen(false, false); });
-        window.addEventListener('pagehide', function () { setOpen(false, false); });
+        mobile.addEventListener('change', function () { if (!mobile.matches) setOpen(false, false, true); });
+        reduce.addEventListener('change', function () { if (reduce.matches && visible) setOpen(open, false, true); });
+        window.addEventListener('pagehide', function () { setOpen(false, false, true); });
       });
     }
     function vimeoSDK() {

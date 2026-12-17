@@ -1,73 +1,69 @@
-/* Kitown — common motion, v1.0.0. Load after Webflow CSS.
-   Layout, typography, colours and responsive styles remain native to Webflow.
-   No element is hidden by this stylesheet before JavaScript runs. */
-
-   .button--label-mask {
-    display: inline-block;
-    position: relative;
-    overflow: clip;
-    vertical-align: top;
-  }
-  
-  .button--label-inner,
-  .button--label-copy {
-    display: block;
-    line-height: inherit;
-    transition: transform var(--ki-button-duration, 0.545s) cubic-bezier(0.625, 0.05, 0, 1);
-  }
-  
-  .button--label-copy {
-    position: absolute;
-    inset: 100% 0rem auto;
-    pointer-events: none;
-  }
-  
-  [data-ki-button][data-ki-hover="true"] .button--label-inner,
-  [data-ki-button][data-ki-hover="true"] .button--label-copy {
-    transform: translateY(-100%);
-  }
-  
-  [data-ki-button] [data-ki-button-icon] {
-    transition: scale var(--ki-button-duration, 0.545s) cubic-bezier(0.625, 0.05, 0, 1);
-  }
-  
-  [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
-    scale: 0.6;
-  }
-  
-  /* Runtime-only spans: keep whitespace, inline markup, links and natural wrapping. */
-  .text--word {
-    display: inline-block;
-    vertical-align: baseline;
-  }
-  
-  /* Clip only the moving decorative background, preserving the native overlap. */
-  [data-ki-footer][data-ki-footer-ready="true"] {
-    overflow: clip;
-  }
-  
-  @media (prefers-reduced-motion: reduce) {
-    [data-ki-button] .button--label-inner,
-    [data-ki-button] .button--label-copy,
-    [data-ki-button] [data-ki-button-icon] {
-      transition: none;
-      transform: none;
-      scale: none;
-    }
-  
-    [data-ki-button] .button--label-copy {
-      visibility: hidden;
-    }
-  }
-  
-  /* Browser printing and Webflow's editing canvas always show the final state. */
-  @media print {
-    .text--word,
-    [data-ki-reveal],
-    [data-ki-footer-part] {
-      opacity: 1 !important;
-      transform: none !important;
-    }
-    .button--label-copy { display: none; }
-  }
-  
+/* Kitown — common motion, v1.1.0. Load after native Webflow CSS.
+   Layout and responsive dimensions are authored on Webflow classes/variants.
+   Content remains visible when JavaScript is unavailable. */
+   .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
+   .button--label-inner,.button--label-copy {
+     display:block; line-height:inherit;
+     transition:transform var(--ki-button-duration,.545s) cubic-bezier(.625,.05,0,1);
+   }
+   .button--label-copy { position:absolute; inset:100% 0rem auto; pointer-events:none; }
+   [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-inner,
+   [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-copy { transform:translateY(-100%); }
+   [data-ki-button] [data-ki-button-icon] {
+     transition:scale var(--ki-button-duration,.545s) cubic-bezier(.625,.05,0,1),background-color .3s ease;
+   }
+   [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
+     background-color:currentColor; border-color:currentColor; scale:.72;
+   }
+   /* Footer links use the reference's arrow reveal rather than a second text roll. */
+   [data-ki-footer] [data-ki-button] { transition:color .35s ease; }
+   [data-ki-footer] [data-ki-footer-arrow] {
+     opacity:0; transform:translateX(-.5rem);
+     transition:opacity .35s ease,transform .45s cubic-bezier(.22,1,.36,1);
+   }
+   [data-ki-footer] [data-ki-button][data-ki-hover="true"] { color:#083a42; }
+   [data-ki-footer] [data-ki-button][data-ki-hover="true"] [data-ki-footer-arrow] { opacity:1; transform:translateX(0rem); }
+   [data-ki-footer] .social--link {
+     transition:color .35s ease,background-color .35s ease,border-color .35s ease;
+   }
+   [data-ki-footer] .social--icon { transition:transform .6s cubic-bezier(.22,1,.36,1); }
+   [data-ki-footer] .social--link:focus-visible { color:#fff; background-color:#083a42; border-color:#083a42; }
+   [data-ki-footer] .social--link:focus-visible .social--icon { transform:translateY(-.125rem); }
+   @media (hover:hover) and (pointer:fine) {
+     [data-ki-footer] .social--link:hover { color:#fff; background-color:#083a42; border-color:#083a42; }
+     [data-ki-footer] .social--link:hover .social--icon { transform:translateY(-.125rem) rotate(-5deg); }
+   }
+   /* Editable source IMG supplies this background at runtime; no hard-coded asset URL. */
+   [data-ki-footer-ready="true"] [data-ki-footer-media] {
+     background-size:cover; background-position:center; background-repeat:no-repeat; background-attachment:fixed;
+   }
+   [data-ki-footer-ready="true"] [data-ki-footer-background] { opacity:0; }
+   .text--word { display:inline-block; vertical-align:baseline; }
+   /* The native is--scrolled combo owns colour; the external file owns its transition. */
+   [data-ki-nav] { transition:background-color .4s ease,box-shadow .4s ease; }
+   [data-ki-nav].is--scrolled { box-shadow:0rem .0625rem 0rem rgba(255,255,255,.08); }
+   [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
+   [data-ki-nav] .menu--to-open,[data-ki-nav] .menu--to-close { pointer-events:none; }
+   [data-ki-nav] .nav--menu { overscroll-behavior:contain; }
+   [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
+   [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right { pointer-events:none; }
+   /* Keyboard states also work without hover or motion. */
+   [data-ki-button]:focus-visible,.social--link:focus-visible,[data-ki-menu-toggle]:focus-visible {
+     outline:.125rem solid currentColor; outline-offset:.25rem;
+   }
+   @media (prefers-reduced-motion:reduce) {
+     [data-ki-button][data-ki-hover] .button--label-inner,[data-ki-button][data-ki-hover] .button--label-copy,
+     [data-ki-button][data-ki-hover] [data-ki-button-icon],[data-ki-footer] [data-ki-footer-arrow],
+     [data-ki-footer] .social--icon,[data-ki-footer] .social--link,[data-ki-nav] {
+       transition:none; transform:none; scale:none;
+     }
+     [data-ki-button] .button--label-copy { visibility:hidden; }
+     [data-ki-footer] [data-ki-footer-arrow] { transform:none; }
+   }
+   @media print {
+     .text--word,[data-ki-reveal],[data-ki-footer-part] { opacity:1 !important; transform:none !important; }
+     .button--label-copy { display:none; }
+     [data-ki-footer-background] { opacity:1 !important; }
+     [data-ki-nav] { position:static !important; }
+   }
+   

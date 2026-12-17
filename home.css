@@ -1,57 +1,60 @@
-/* Kitown — Home motion, v1.0.0. Load after style.css and Swiper's CSS.
-   No slide heights, image sizes or gaps are overridden here. */
-
-   [data-ki-slider] .swiper-wrapper {
-    transition-timing-function: cubic-bezier(0.25, 0.1, 0.25, 1);
+/* Kitown — Home motion, v1.1.0. Load after style.css and the existing Swiper CSS. */
+[data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
+[data-ki-slider] [data-ki-slide-image] { transition:scale .9s cubic-bezier(.22,1,.36,1); }
+[data-ki-slider] .portfolio--overlay { transition:opacity .8s cubic-bezier(.22,1,.36,1); }
+[data-ki-slider] .portfolio--bottom { transition:translate .8s cubic-bezier(.22,1,.36,1); }
+[data-ki-slider] .portfolio--item:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
+[data-ki-slider] .portfolio--item:focus-visible [data-ki-slide-image] { scale:1.045; }
+[data-ki-slider] .portfolio--item:focus-visible .portfolio--bottom { translate:0 -.25rem; }
+[data-ki-slider] [data-ki-pagination-item] { transition:color .3s ease; }
+[data-ki-slider] [data-ki-pagination-dot] {
+  transition:scale .4s cubic-bezier(.22,1,.36,1),background-color .3s ease,border-color .3s ease;
+}
+[data-ki-slider] [data-ki-pagination-item]:focus-visible { outline:.125rem solid #083a42; outline-offset:.125rem; border-radius:999rem; }
+[data-ki-slider] [data-ki-pagination-item]:focus-visible [data-ki-pagination-dot] { scale:1.45; }
+[data-ki-slider] .portfolio--arrow {
+  transition:color .3s ease,background-color .3s ease,opacity .3s ease,scale .45s cubic-bezier(.22,1,.36,1);
+}
+[data-ki-slider] .portfolio--arrow:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
+[data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
+  opacity:.3; background-color:#f2f4f4; color:#083a42; cursor:default; pointer-events:none; scale:1;
+}
+@media (hover:hover) and (pointer:fine) {
+  [data-ki-slider] .portfolio--item:hover [data-ki-slide-image] { scale:1.045; }
+  [data-ki-slider] .portfolio--item:hover .portfolio--overlay { opacity:.8; }
+  [data-ki-slider] .portfolio--item:hover .portfolio--bottom { translate:0 -.25rem; }
+  [data-ki-slider] [data-ki-pagination-item]:hover { color:#083a42; }
+  [data-ki-slider] [data-ki-pagination-item]:hover [data-ki-pagination-dot] { scale:1.45; }
+  [data-ki-slider] .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; scale:1.04; }
+}
+/* Fallback only if the single existing Swiper bundle is unavailable. */
+[data-ki-slider][data-ki-slider-fallback="true"] [data-ki-swiper] { overflow-x:auto; scroll-snap-type:x mandatory; }
+[data-ki-slider][data-ki-slider-fallback="true"] [data-ki-slider-track] { display:flex; gap:var(--ki-slider-gap,.5rem); }
+[data-ki-slider][data-ki-slider-fallback="true"] [data-ki-slide] { flex-shrink:0; scroll-snap-align:start; }
+/* Enabled only after measuring card heights. Mobile and tall cards stay in flow. */
+@media (min-width:62rem) and (prefers-reduced-motion:no-preference) {
+  [data-ki-process][data-ki-process-ready="true"] { position:relative; isolation:isolate; }
+  [data-ki-process][data-ki-process-ready="true"] [data-ki-process-item] {
+    position:sticky; top:var(--ki-process-top,6rem); z-index:var(--ki-process-index,1);
+    transform-origin:50% 0%;
+    transform:perspective(100rem) scale(var(--ki-process-scale,1)) rotateX(var(--ki-process-tilt,0deg));
   }
-  
-  /* This branch exists only if Swiper is unavailable. Every card remains reachable. */
-  [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-swiper] {
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
+  [data-ki-process][data-ki-process-ready="true"] [data-ki-process-item]::after {
+    content:""; position:absolute; inset:0rem; pointer-events:none; background:#000; opacity:var(--ki-process-shade,0);
   }
-  
-  [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-slider-track] {
-    display: flex;
-    gap: var(--ki-slider-gap, 0.5rem);
-  }
-  
-  [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-slide] {
-    flex-shrink: 0;
-    scroll-snap-align: start;
-  }
-  
-  /* Enabled by measured JS only: desktop, adequate viewport height, no reduced motion.
-     Natural card heights/padding remain unchanged; no spacer or min-height is added. */
-  @media (min-width: 62rem) and (prefers-reduced-motion: no-preference) {
-    [data-ki-process][data-ki-process-ready="true"] {
-      position: relative;
-      isolation: isolate;
-    }
-  
-    [data-ki-process][data-ki-process-ready="true"] [data-ki-process-item] {
-      position: sticky;
-      top: 0rem;
-      z-index: var(--ki-process-index, 1);
-      transform-origin: 50% 0%;
-      transform: perspective(100rem) scale(var(--ki-process-scale, 1)) rotateX(var(--ki-process-tilt, 0deg));
-    }
-  
-    [data-ki-process][data-ki-process-ready="true"] [data-ki-process-item]::after {
-      content: "";
-      position: absolute;
-      inset: 0rem;
-      pointer-events: none;
-      background: #000;
-      opacity: var(--ki-process-shade, 0);
-    }
-  }
-  
-  @media print {
-    [data-ki-process] [data-ki-process-item] {
-      position: static !important;
-      transform: none !important;
-    }
-    [data-ki-process] [data-ki-process-item]::after { display: none; }
-  }
-  
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-ki-slider] .swiper-wrapper,[data-ki-slider] [data-ki-slide-image],
+  [data-ki-slider] .portfolio--overlay,[data-ki-slider] .portfolio--bottom,
+  [data-ki-slider] [data-ki-pagination-item],[data-ki-slider] [data-ki-pagination-dot],
+  [data-ki-slider] .portfolio--arrow { transition:none; scale:none; translate:none; }
+  [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) [data-ki-slide-image],
+  [data-ki-slider] [data-ki-pagination-item]:is(:hover,:focus-visible) [data-ki-pagination-dot],
+  [data-ki-slider] .portfolio--arrow:enabled:hover { scale:1; }
+  [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) .portfolio--bottom { translate:none; }
+  [data-ki-process-item],[data-ki-process-media],[data-ki-process-image] { transform:none; clip-path:none; }
+}
+@media print {
+  [data-ki-process] [data-ki-process-item] { position:static !important; transform:none !important; }
+  [data-ki-process] [data-ki-process-item]::after { display:none; }
+}

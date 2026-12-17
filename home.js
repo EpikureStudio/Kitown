@@ -1,21 +1,21 @@
-/* Kitown — Home runtime, v1.0.0.
+/* Kitown — Home runtime, v1.1.0.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.0.0';
-    if (window.KitownHome && window.KitownHome.version === VERSION) {
+    var VERSION = '1.1.0';
+    if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
     var config = Object.assign({sliderDuration: 650, sliderGap: 0.5,
-      processScale: 0.96, processTilt: 5, processShade: 0.12}, window.KitownHomeConfig || {});
+      processScale: 0.94, processTilt: 5, processShade: 0.16, processSmoothness: 0.14}, window.KitownHomeConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var desktop = window.matchMedia('(min-width: 62rem)');
     var sliders = new Map(), processes = new Map(), errors = [];
     var booted = false, queued = false, pendingScroll = 0;
     function motion() { return window.KitownMotion; }
     function editing() {
-      try { return !!(window.Webflow && window.Webflow.env && window.Webflow.env()); }
+      try { return !!(window.Webflow && window.Webflow.env && (window.Webflow.env('design') || window.Webflow.env('editor'))); }
       catch (_) { return false; }
     }
     function number(el, attr, fallback, min, max) {
@@ -30,6 +30,7 @@
     function paint(state, index, beginning, end, locked) {
       index = Math.max(0, Math.min(state.slides.length - 1, index || 0));
       state.index = index;
+      state.slides.forEach(function (slide, i) { slide.setAttribute('data-ki-current', String(i === index)); });
       state.bullets.forEach(function (bullet, i) {
         var selected = i === index;
         bullet.classList.toggle('is--active', selected); bullet.setAttribute('aria-current', String(selected));
@@ -67,9 +68,11 @@
     function moved(state) {
       var instance = state.instance;
       if (!instance || instance.destroyed) return;
-      // The final snap may share realIndex with the penultimate slide in auto width.
-      var index = instance.isEnd ? state.slides.length - 1 : instance.realIndex;
-      paint(state, index, instance.isBeginning, instance.isEnd, instance.isLocked);
+      // Explicit controls own their selected slide. Swiper may normalise realIndex
+      // at a clamped edge; this must never replace the requested third DIV with fourth.
+      var index = state.requestedIndex !== null ? state.requestedIndex :
+        (instance.isEnd ? state.slides.length - 1 : instance.isBeginning ? 0 : instance.realIndex);
+      paint(state, index, index === 0, index === state.slides.length - 1, instance.isLocked);
       animateSlide(state, state.index);
     }
     function initSwiper(state) {
@@ -80,13 +83,15 @@
       var existing = state.root.swiper;
       state.instance = existing && !existing.destroyed ? existing : new window.Swiper(state.root, {
         slidesPerView: 'auto', spaceBetween: gap(state) * rem(), speed: speed(state),
-        loop: false, watchOverflow: true,
-        keyboard: {enabled: true, onlyInViewport: true, pageUpDown: false},
-        navigation: {prevEl: state.prev, nextEl: state.next, addIcons: false},
+        loop: false, watchOverflow: true, centeredSlides: true, centeredSlidesBounds: true,
+        // Bound the first/last card to the viewport: no trailing blank slide.
+        keyboard: {enabled: false}, navigation: {enabled: false, addIcons: false},
         a11y: {enabled: true, containerMessage: 'Property slides',
           prevSlideMessage: 'Previous residence', nextSlideMessage: 'Next residence',
           slideLabelMessage: 'Residence {{index}} of {{slidesLength}}'}
       });
+      if (state.instance.navigation && state.instance.navigation.destroy) state.instance.navigation.destroy();
+      if (state.instance.keyboard && state.instance.keyboard.disable) state.instance.keyboard.disable();
       state.instance.params.speed = speed(state);
       state.instance.params.spaceBetween = gap(state) * rem();
       state.sync = function () { moved(state); };
@@ -95,6 +100,7 @@
       });
       state.beforeResize = function () { state.instance.params.spaceBetween = gap(state) * rem(); };
       state.instance.on('beforeResize', state.beforeResize);
+      state.instance.on('touchStart', function () { state.requestedIndex = null; });
       state.instance.update(); moved(state);
     }
     function initFallback(state) {
@@ -110,31 +116,29 @@
             Math.abs(state.slides[best].getBoundingClientRect().left - left) ? i : best;
         }, 0);
         var end = state.root.scrollWidth - state.root.clientWidth - state.root.scrollLeft <= 1;
-        paint(state, end ? state.slides.length - 1 : index, state.root.scrollLeft <= 1, end, false);
+        if (state.requestedIndex !== null) index = state.requestedIndex;
+        else if (end) index = state.slides.length - 1;
+        paint(state, index, index === 0, index === state.slides.length - 1, false);
       }
       function request() { if (!pending) pending = requestAnimationFrame(update); }
-      function prev() { select(state, Math.max(0, state.index - 1)); }
-      function next() { select(state, Math.min(state.slides.length - 1, state.index + 1)); }
       state.root.addEventListener('scroll', request, {passive: true});
-      if (state.prev) state.prev.addEventListener('click', prev);
-      if (state.next) state.next.addEventListener('click', next);
       state.fallbackCleanup = function () {
         state.root.removeEventListener('scroll', request);
-        if (state.prev) state.prev.removeEventListener('click', prev);
-        if (state.next) state.next.removeEventListener('click', next);
         if (pending) cancelAnimationFrame(pending);
         state.root.scrollLeft = 0;
       };
       update();
     }
-    function select(state, index) {
+    function select(state, index, instant) {
+      index = Math.max(0, Math.min(state.slides.length - 1, index));
+      state.requestedIndex = index;
       if (state.instance && !state.instance.destroyed) {
-        state.instance.slideTo(index, speed(state)); moved(state); return;
+        state.instance.slideTo(index, instant ? 0 : speed(state)); moved(state); return;
       }
       var slide = state.slides[index];
       if (!slide) return;
       var left = state.root.scrollLeft + slide.getBoundingClientRect().left - state.root.getBoundingClientRect().left;
-      state.root.scrollTo({left: left, behavior: reduce.matches ? 'auto' : 'smooth'});
+      state.root.scrollTo({left: left, behavior: reduce.matches || instant ? 'auto' : 'smooth'});
       paint(state, index, index === 0, index === state.slides.length - 1, false);
     }
     function initSliders() {
@@ -148,8 +152,25 @@
         if (!slides.length) return;
         var state = {outer: outer, root: root, slides: slides,
           prev: outer.querySelector('[data-portfolio-prev]'), next: outer.querySelector('[data-portfolio-next]'),
-          bullets: Array.from(outer.querySelectorAll('[data-ki-pagination-item]')), revealed: new WeakSet(), index: 0};
+          bullets: Array.from(outer.querySelectorAll('[data-ki-pagination-item]')), revealed: new WeakSet(), index: 0, requestedIndex: 0};
         sliders.set(outer, state);
+        function prev() { select(state, state.index - 1); }
+        function next() { select(state, state.index + 1); }
+        if (state.prev) state.prev.addEventListener('click', prev);
+        if (state.next) state.next.addEventListener('click', next);
+        state.controlsCleanup = function () {
+          if (state.prev) state.prev.removeEventListener('click', prev);
+          if (state.next) state.next.removeEventListener('click', next);
+        };
+        root.addEventListener('pointerdown', function () { state.requestedIndex = null; });
+        outer.addEventListener('keydown', function (event) {
+          if (event.target.closest('a,input,textarea,select')) return;
+          var index = event.key === 'ArrowRight' ? state.index + 1 : event.key === 'ArrowLeft' ? state.index - 1 :
+            event.key === 'Home' ? 0 : event.key === 'End' ? slides.length - 1 : null;
+          if (index === null) return;
+          event.preventDefault(); select(state, index);
+          if (event.target.matches('[data-ki-pagination-item]') && state.bullets[state.index]) state.bullets[state.index].focus();
+        });
         state.bullets.forEach(function (bullet, index) {
           // The four editable DIV controls from Webflow remain the controls.
           bullet.setAttribute('role', 'button'); bullet.setAttribute('tabindex', '0');
@@ -171,6 +192,8 @@
     }
     function resetProcess(state) {
       state.root.removeAttribute('data-ki-process-ready'); state.enabled = false;
+      state.root.style.removeProperty('--ki-process-top');
+      state.progress = state.items.map(function () { return 0; });
       state.items.forEach(function (item) {
         ['--ki-process-scale','--ki-process-tilt','--ki-process-shade','--ki-process-index'].forEach(function (key) {
           item.style.removeProperty(key);
@@ -181,59 +204,91 @@
       resetProcess(state);
       if (!desktop.matches || reduce.matches || editing() || state.root.closest('[data-ki-motion="off"]') || state.focused) return;
       // Tall cards are left in natural flow so their full text can always be read.
-      var available = window.innerHeight - rem();
+      var nav = document.querySelector('[data-ki-nav]');
+      state.top = nav ? nav.getBoundingClientRect().height + rem() : rem();
+      var available = window.innerHeight - state.top - rem();
       if (state.items.length < 2 || state.items.some(function (item) { return item.offsetHeight > available; })) return;
       state.items.forEach(function (item, index) { item.style.setProperty('--ki-process-index', String(index + 1)); });
+      state.root.style.setProperty('--ki-process-top', (state.top / rem()).toFixed(4) + 'rem');
       state.root.setAttribute('data-ki-process-ready', 'true'); state.enabled = true;
     }
-    function updateProcess(state) {
-      if (!state.enabled) return;
+    function updateProcess(state, elapsed, instant) {
+      if (!state.enabled) return false;
       var bounds = state.root.getBoundingClientRect();
-      if (bounds.bottom < 0 || bounds.top > window.innerHeight) return;
+      if (bounds.bottom < 0 || bounds.top > window.innerHeight) return false;
+      var busy = false;
+      var smoothness = number(state.root, 'data-ki-process-smoothness', config.processSmoothness, 0, 0.6);
+      var alpha = instant || !smoothness ? 1 : 1 - Math.exp(-elapsed / (smoothness * 1000));
       state.items.forEach(function (item, index) {
-        var next = state.items[index + 1];
-        var height = item.offsetHeight;
-        var progress = next ? Math.max(0, Math.min(1, 1 - next.getBoundingClientRect().top / height)) : 0;
-        var targetScale = number(state.root, 'data-ki-process-scale', config.processScale, 0.9, 1);
+        var next = state.items[index + 1], height = item.offsetHeight;
+        var target = next ? Math.max(0, Math.min(1, 1 - (next.getBoundingClientRect().top - state.top) / height)) : 0;
+        var current = state.progress[index] || 0;
+        current += (target - current) * alpha;
+        if (Math.abs(target - current) < 0.0005) current = target; else busy = true;
+        state.progress[index] = current;
+        var eased = current * current * (3 - 2 * current);
+        var targetScale = number(state.root, 'data-ki-process-scale', config.processScale, 0.88, 1);
         var tilt = number(state.root, 'data-ki-process-tilt', config.processTilt, 0, 12);
-        var shade = number(state.root, 'data-ki-process-shade', config.processShade, 0, 0.25);
-        item.style.setProperty('--ki-process-scale', String(1 - (1 - targetScale) * progress));
-        item.style.setProperty('--ki-process-tilt', (tilt * progress).toFixed(3) + 'deg');
-        item.style.setProperty('--ki-process-shade', String(shade * progress));
+        var shade = number(state.root, 'data-ki-process-shade', config.processShade, 0, 0.3);
+        item.style.setProperty('--ki-process-scale', (1 - (1 - targetScale) * eased).toFixed(5));
+        item.style.setProperty('--ki-process-tilt', (tilt * eased).toFixed(3) + 'deg');
+        item.style.setProperty('--ki-process-shade', (shade * eased).toFixed(4));
       });
+      return busy;
     }
-    function onScroll() {
-      if (pendingScroll) return;
-      pendingScroll = requestAnimationFrame(function () {
-        pendingScroll = 0; processes.forEach(function (state) { updateProcess(state); });
-      });
+    var lastFrame = 0;
+    function scrollFrame(time) {
+      pendingScroll = 0;
+      var elapsed = lastFrame ? Math.min(64, time - lastFrame) : 16;
+      lastFrame = time;
+      var busy = false;
+      processes.forEach(function (state) { if (updateProcess(state, elapsed, false)) busy = true; });
+      if (busy) pendingScroll = requestAnimationFrame(scrollFrame); else lastFrame = 0;
     }
+    function onScroll() { if (!pendingScroll) pendingScroll = requestAnimationFrame(scrollFrame); }
     function measureAll() {
-      processes.forEach(function (state) { safely('process measurement', function () { measureProcess(state); updateProcess(state); }); });
+      processes.forEach(function (state) { safely('process measurement', function () { measureProcess(state); updateProcess(state, 16, true); }); });
       sliders.forEach(function (state) {
         if (state.instance && !state.instance.destroyed) {
           state.instance.params.speed = speed(state); state.instance.params.spaceBetween = gap(state) * rem();
           if (reduce.matches) state.instance.slideTo(state.instance.activeIndex, 0);
-          state.instance.update(); moved(state);
+          var selected = state.index; state.instance.update(); select(state, selected, true);
         }
       });
     }
     function initProcesses() {
       document.querySelectorAll('[data-ki-process]').forEach(function (root) {
-        if (processes.has(root)) return;
+        if (processes.has(root)) { processes.get(root).revealMedia(); return; }
         var items = Array.from(root.querySelectorAll('[data-ki-process-item]'));
         if (!items.length) return;
         var state = {root: root, items: items, enabled: false, focused: false};
         processes.set(root, state);
+        state.media = new WeakSet();
+        state.revealMedia = function () {
+          var api = motion();
+          if (!api || editing()) return;
+          root.querySelectorAll('[data-ki-process-media]').forEach(function (media) {
+            if (state.media.has(media)) return;
+            state.media.add(media);
+            api.observe(media, function () {
+              if (reduce.matches) return;
+              api.animate(media, [{clipPath:'inset(0rem 0rem 12% 0rem round .5rem)'},
+                {clipPath:'inset(0rem round .5rem)'}], {duration:1100, delay:60});
+              var image = media.querySelector('[data-ki-process-image]');
+              if (image) api.animate(image, [{transform:'scale(1.1)'},{transform:'scale(1)'}], {duration:1350,delay:0});
+            });
+          });
+        };
+        state.revealMedia();
         root.addEventListener('focusin', function () { state.focused = true; measureProcess(state); });
         root.addEventListener('focusout', function () {
-          requestAnimationFrame(function () { state.focused = root.contains(document.activeElement); measureProcess(state); updateProcess(state); });
+          requestAnimationFrame(function () { state.focused = root.contains(document.activeElement); measureProcess(state); updateProcess(state, 16, true); });
         });
         if ('ResizeObserver' in window) {
-          state.observer = new ResizeObserver(function () { measureProcess(state); updateProcess(state); });
+          state.observer = new ResizeObserver(function () { measureProcess(state); updateProcess(state, 16, true); });
           items.forEach(function (item) { state.observer.observe(item); });
         }
-        measureProcess(state); updateProcess(state);
+        measureProcess(state); updateProcess(state, 16, true);
       });
     }
     function refresh() {
@@ -243,6 +298,7 @@
         if (root.isConnected) return;
         if (state.observer) state.observer.disconnect();
         if (state.fallbackCleanup) state.fallbackCleanup();
+        if (state.controlsCleanup) state.controlsCleanup();
         if (state.instance && !state.instance.destroyed) state.instance.destroy(true, true);
         sliders.delete(root);
       });
