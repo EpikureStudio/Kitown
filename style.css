@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.2.0. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.0. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -37,10 +37,10 @@
    }
    [data-ki-footer-ready="true"] [data-ki-footer-background] { opacity:0; }
    /* Real SplitText lines. Original markup returns at completion or on reflow. */
-   [data-ki-text-pending] { opacity:0; }
+   
    .text--line-mask { overflow:clip; }
    .text--line { transform-origin:0% 100%; }
-   [data-ki-counter] { position:relative; }
+   [data-animation="counter"],[data-ki-counter] { position:relative; }
    .counter--source { position:absolute; width:.0625rem; height:.0625rem; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
    .counter--measure { visibility:hidden; }
    .counter--visual { position:absolute; inset:0rem; pointer-events:none; }
@@ -79,5 +79,21 @@
    /* Keep the focus ring visible around a white-on-teal social control. */
    [data-ki-footer] .social--link:focus-visible { outline-color:#083a42; }
    
-   @media (prefers-reduced-motion:reduce) { [data-ki-text-pending] { opacity:1 !important; } }
+   
+   
+   /* The loader layout is native Webflow. Only runtime visibility is external.
+      Loading script.js synchronously in head avoids a pre-intro content flash. */
+   html[data-loading-state] .loading--screen { display:flex; }
+   html[data-loading-state="pending"] .loading--media-wrapper { visibility:hidden; }
+   html[data-loading-state] { cursor:progress; }
+   [data-menu-line] { vector-effect:non-scaling-stroke; }
+   @media (prefers-reduced-motion:reduce) {
+     html[data-loading-state] .loading--screen { display:none !important; }
+     html[data-loading-state] { cursor:auto; }
+   }
+   @media print {
+     .loading--screen { display:none !important; }
+     .text--line-mask { overflow:visible !important; }
+     .text--line { transform:none !important; }
+   }
    

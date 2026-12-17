@@ -1,9 +1,9 @@
-/* Kitown — Home runtime, v1.2.0.
+/* Kitown — Home runtime, v1.3.0.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.2.0';
+    var VERSION = '1.3.0';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -54,7 +54,7 @@
       // The photo stays opaque throughout, avoiding grey flashes during navigation.
       var image = slide.querySelector('[data-ki-slide-image]');
       if (image) api.animate(image, [{transform: 'scale(1.025)'}, {transform: 'scale(1)'}], {duration: 800, delay: 0});
-      slide.querySelectorAll('[data-ki-slide-text]').forEach(function (el, i) {
+      slide.querySelectorAll('[data-animation="fade"],[data-ki-slide-text]').forEach(function (el, i) {
         api.animate(el, [{opacity: 0, transform: 'translateY(0.5rem)'}, {opacity: 1, transform: 'translateY(0rem)'}],
           {duration: 600, delay: i * 65});
       });
@@ -174,7 +174,7 @@
         state.bullets.forEach(function (bullet, index) {
           // The four editable DIV controls from Webflow remain the controls.
           bullet.setAttribute('role', 'button'); bullet.setAttribute('tabindex', '0');
-          var title = slides[index] && slides[index].querySelector('[data-ki-slide-title]');
+          var title = slides[index] && slides[index].querySelector('h3[data-animation="fade"],[data-ki-slide-title]');
           if (title) bullet.setAttribute('aria-label', 'Show ' + title.textContent.trim());
           bullet.addEventListener('click', function () { select(state, index); });
           bullet.addEventListener('keydown', function (event) {

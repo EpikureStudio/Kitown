@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.2.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.2.0';
+    var VERSION = '1.3.0';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -12,7 +12,7 @@
     var defaults = {
       duration: 1, delay: 0, stagger: 0.0625, distance: 1.5,
       start: 88, buttonDuration: 0.545, footerDuration: 1.05,
-      footerStagger: 0.12, menuDuration: 0.65, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
+      footerStagger: 0.12, menuDuration: 0.65, menuIconDuration: 0.5, loaderDuration: 1.6, loaderExit: 0.35, loaderScale: 0.2, loaderTimeout: 8, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
     };
     var config = Object.assign({}, defaults, window.KitownMotionConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -25,6 +25,13 @@
     var pending = new Map(), observers = new Map(), cleanups = [];
     var booted = false, queued = false, sdkPromise;
     var errors = [];
+    var introQueue = [], loaderState = null, loaderDone = false, loaderWatchdog = 0;
+    var loaderAllowed = !editing() && !reduce.matches && !window.location.hash;
+    // This same external file can run in head; no inline bootstrap is needed.
+    if (loaderAllowed) {
+      document.documentElement.setAttribute('data-loading-state','pending');
+      loaderWatchdog = setTimeout(function () { finishLoader(); }, config.loaderTimeout * 1000);
+    } else loaderDone = true;
     var q = function (scope, selector) {
       var list = Array.from(scope.querySelectorAll(selector));
       if (scope.nodeType === 1 && scope.matches(selector)) list.unshift(scope);
@@ -72,7 +79,8 @@
     }
     function observe(el, play) {
       if (reduce.matches || disabled(el) || !('IntersectionObserver' in window)) { play(); return; }
-      var start = number(el, 'start', el.getAttribute('data-ki-reveal') === 'text' ? config.textStart : config.start, 10, 100);
+      var isText = el.getAttribute('data-ki-reveal') === 'text' || (/^(fade|load-split)$/.test(el.getAttribute('data-animation') || '') && /^(H[1-6]|P|SPAN|DIV)$/.test(el.tagName));
+      var start = number(el, 'start', isText ? config.textStart : config.start, 10, 100);
       var observer = observers.get(start);
       if (!observer) {
         observer = new IntersectionObserver(function (entries) {
@@ -101,84 +109,241 @@
         delay: (number(el, 'delay', config.delay, 0, 3) + (delay || 0)) * 1000
       });
     }
+    function afterIntro(play) {
+      if (loaderDone) play(); else introQueue.push(play);
+    }
+    // The reference's ease-secondary is cubic-bezier(.16,1,.35,1).
+    // GSAP accepts an ease function, so CustomEase is not loaded again.
+    function textEase(x) {
+      if (x <= 0 || x >= 1) return x;
+      var low = 0, high = 1, t = x;
+      for (var i = 0; i < 18; i++) {
+        var v = 3 * (1-t) * (1-t) * t * 0.16 + 3 * (1-t) * t * t * 0.35 + t*t*t;
+        if (v < x) low = t; else high = t;
+        t = (low + high) / 2;
+      }
+      return 1 - Math.pow(1 - t, 3);
+    }
     function finishText(state) {
-      if (state.done) return;
+      if (!state || state.done) return;
       state.done = true;
-      state.animations.forEach(function (animation) { animation.cancel(); });
+      if (state.trigger) state.trigger.kill();
+      if (state.tween) state.tween.kill();
       if (state.observer) state.observer.disconnect();
+      pending.delete(state.el);
+      observers.forEach(function (observer) { observer.unobserve(state.el); });
       if (state.split) state.split.revert();
       textSplits.delete(state.el);
     }
     function finishAllText() {
       Array.from(textSplits.values()).forEach(finishText);
     }
-    function refreshObserverGeometry() {
+    function reflowTexts() {
+      var waiting = Array.from(textSplits.values()).filter(function (state) { return !state.played; })
+        .map(function (state) { return [state.el,state.options]; });
       finishAllText();
+      waiting.forEach(function (entry) { if (entry[0].isConnected) textReveal(entry[0],entry[1]); });
+    }
+    function refreshObserverGeometry() {
       var waiting = Array.from(pending.entries());
       pending.clear();
       observers.forEach(function (observer) { observer.disconnect(); }); observers.clear();
       waiting.forEach(function (entry) { if (entry[0].isConnected) observe(entry[0],entry[1]); });
+      // Mobile browser chrome changes viewport height while scrolling.
+      // Only an actual text width change may rebuild its split.
     }
-    function textReveal(el) {
-      if (reduce.matches || disabled(el) || typeof el.animate !== 'function' || textSplits.has(el)) return;
-      if (el.matches('a,button') || el.querySelector('a,button,input,select,textarea') || el.isContentEditable) {
-        fade(el); return;
+    function textReveal(el, options) {
+      options = options || {};
+      if (reduce.matches || disabled(el) || textSplits.has(el)) return;
+      function fallback() {
+        if (options.load) afterIntro(function () { fade(el); });
+        else if (options.observe) observe(el,function () { fade(el); });
+        else fade(el);
       }
-      var Split = window.SplitText;
-      if (!Split || typeof Split.create !== 'function' || !window.gsap) {
-        // Functional fallback only: never load a second library or fake word stagger.
-        fade(el); return;
-      }
-      var state = {el:el, split:null, animations:[], observer:null, done:false};
-      textSplits.set(el, state);
-      var width = el.getBoundingClientRect().width;
+      if (el.matches('a,button') ||
+          el.querySelector('a,button,input,select,textarea') || el.isContentEditable) { fallback(); return; }
+      var Split = window.SplitText, gsap = window.gsap;
+      if (!Split || typeof Split.create !== 'function' || !gsap || typeof gsap.fromTo !== 'function') { fallback(); return; }
+      var state = {el:el, split:null, tween:null, trigger:null, observer:null, done:false, played:false, options:options};
+      textSplits.set(el,state);
       try {
-        if (!splitRegistered && typeof window.gsap.registerPlugin === 'function') {
-          window.gsap.registerPlugin(Split); splitRegistered = true;
+        if (!splitRegistered && typeof gsap.registerPlugin === 'function') {
+          gsap.registerPlugin(Split);
+          if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger);
+          splitRegistered = true;
         }
-        state.split = Split.create(el, {
-          type:'lines', mask:'lines', linesClass:'text--line', aria:'none', autoSplit:false
-        });
-        // SplitText's generated mask names split double-hyphen class tokens.
-        // Normalise the runtime wrappers to the project's class grammar.
+        state.split = Split.create(el,{type:'lines',mask:'lines',linesClass:'text--line',aria:'none',autoSplit:false});
         (state.split.masks || []).forEach(function (mask) { mask.className = 'text--line-mask'; });
         var lines = state.split.lines || [];
-        var remaining = lines.length;
-        if (!remaining) { finishText(state); return; }
-        var duration = number(el, 'duration', config.duration, 0, 5) * 1000;
-        var stagger = number(el, 'stagger', config.stagger, 0, 0.5);
-        var delay = number(el, 'delay', config.delay, 0, 3);
-        lines.forEach(function (line, index) {
-          var animation = animate(line, [
-            {transform:'translateY(120%) rotate(0.001deg)'},
-            {transform:'translateY(0%) rotate(0deg)'}
-          ], {duration:duration, delay:(delay + index * stagger) * 1000, easing:config.textEase});
-          if (!animation) { remaining--; return; }
-          state.animations.push(animation);
-          var previous = animation.onfinish;
-          animation.onfinish = function () {
-            if (previous) previous();
-            remaining--;
-            if (!remaining) finishText(state);
-          };
+        if (!lines.length) { finishText(state); return; }
+        state.tween = gsap.fromTo(lines,{yPercent:120,rotation:0.001},{
+          yPercent:0,rotation:0,duration:config.duration,delay:config.delay,stagger:config.stagger,
+          ease:textEase,paused:true,immediateRender:true,
+          onComplete:function () { finishText(state); }
         });
-        if (!remaining) { finishText(state); return; }
-        // Masks exist only during the entrance. Finish immediately on reflow,
-        // then restore the original markup so all later widths wrap naturally.
+        function play() {
+          if (state.done || state.played) return;
+          if (reduce.matches || disabled(el) || !el.isConnected) { finishText(state); return; }
+          state.played = true;
+          state.tween.play(0);
+        }
+        // Match OH Studio: real masked lines, 120% travel, 1s,
+        // 0.0625s line stagger and top 80% scroll entry.
+        if (options.load) afterIntro(play);
+        else if (options.observe && window.ScrollTrigger && typeof window.ScrollTrigger.create === 'function') {
+          state.trigger = window.ScrollTrigger.create({
+            trigger:el,start:'top ' + config.textStart + '%',once:true,onEnter:play
+          });
+        } else if (options.observe) observe(el,play);
+        else play();
         if ('ResizeObserver' in window) {
+          var width = null;
           state.observer = new ResizeObserver(function (entries) {
-            if (entries.some(function (entry) { return Math.abs(entry.contentRect.width - width) > 0.5; })) finishText(state);
+            if (state.done) return;
+            var next = entries[0] && entries[0].contentRect.width;
+            if (!Number.isFinite(next)) return;
+            if (width === null) { width = next; return; }
+            if (Math.abs(next - width) <= 0.5) return;
+            // contentRect ignores Process parent transforms; boundingClientRect
+            // includes them and previously cancelled these entrances too early.
+            var replay = !state.played;
+            finishText(state);
+            if (replay && el.isConnected) textReveal(el,options);
           });
           state.observer.observe(el);
         }
       } catch (error) {
-        finishText(state);
-        fade(el);
-        if (config.debug) console.warn('[Kitown] Text mask fallback', error.message);
+        finishText(state); fallback();
+        if (config.debug) console.warn('[Kitown] Text reveal fallback',error.message);
       }
     }
+    function finishLoader() {
+      if (loaderWatchdog) { clearTimeout(loaderWatchdog); loaderWatchdog = 0; }
+      if (loaderDone) return;
+      var state = loaderState;
+      loaderDone = true;
+      document.documentElement.removeAttribute('data-loading-state');
+      if (state && !state.done) {
+        state.done = true;
+        state.animations.forEach(function (animation) { animation.cancel(); });
+        state.inerted.forEach(function (entry) { entry[0].inert = entry[1]; });
+        document.body.style.overflow = state.overflow;
+        state.root.setAttribute('aria-hidden','true');
+        state.root.setAttribute('aria-valuenow','100');
+        if (state.progress) state.progress.textContent = '100%';
+        if (state.mediaStyle === null) state.media.removeAttribute('style');
+        else state.media.setAttribute('style',state.mediaStyle);
+        if (state.busy === null) document.body.removeAttribute('aria-busy');
+        else document.body.setAttribute('aria-busy',state.busy);
+        state.cleanups.forEach(function (cleanup) { cleanup(); });
+      }
+      var waiting = introQueue.splice(0);
+      waiting.forEach(function (play) { safely('intro',play); });
+      document.dispatchEvent(new CustomEvent('kitown:loading-complete'));
+    }
+    function initLoader() {
+      if (loaderDone) return;
+      var root = document.querySelector('[data-animation="loading"]');
+      var media = root && root.querySelector('[data-animation="loading-media"]');
+      var image = root && root.querySelector('[data-animation="loading-image"]');
+      if (!loaderAllowed || !root || !media || editing() || reduce.matches ||
+          typeof media.animate !== 'function' || window.scrollY > 1) { finishLoader(); return; }
+      var hero = document.querySelector('.hero--parent');
+      var poster = hero && hero.querySelector('.vimeo-bg__placeholder');
+      var parts = Array.from(root.querySelectorAll('[data-loading-part]'));
+      var state = {root:root,media:media,progress:root.querySelector('[data-animation="loading-progress"]'),
+        animations:[],inerted:[],cleanups:[],overflow:document.body.style.overflow,
+        mediaStyle:media.getAttribute('style'),busy:document.body.getAttribute('aria-busy'),done:false};
+      loaderState = state;
+      document.body.style.overflow = 'hidden'; document.body.setAttribute('aria-busy','true');
+      root.setAttribute('aria-hidden','false'); document.documentElement.setAttribute('data-loading-state','running');
+      // All current siblings keep their previous inert state.
+      Array.from(root.parentElement.children).forEach(function (sibling) {
+        if (sibling !== root && !/^(SCRIPT|STYLE|LINK)$/.test(sibling.tagName)) {
+          state.inerted.push([sibling,sibling.inert]); sibling.inert = true;
+        }
+      });
+      var width = window.innerWidth, remSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+      var bounds = hero ? hero.getBoundingClientRect() : {top:0,left:0,width:window.innerWidth,height:window.innerHeight};
+      if (!bounds.width || !bounds.height) { finishLoader(); return; }
+      ['top','left','width','height'].forEach(function (key) { media.style[key] = bounds[key] / remSize + 'rem'; });
+      media.style.right = 'auto'; media.style.bottom = 'auto';
+      var radius = hero ? parseFloat(getComputedStyle(hero).borderTopLeftRadius) / remSize : 0;
+      if (!Number.isFinite(radius)) radius = 0;
+      if (image && poster && (poster.currentSrc || poster.src)) {
+        image.removeAttribute('srcset'); image.removeAttribute('sizes');
+        image.src = poster.currentSrc || poster.src;
+        image.style.objectPosition = getComputedStyle(poster).objectPosition;
+      }
+      var scale = Math.max(0.1,Math.min(0.6,config.loaderScale));
+      media.style.transform = 'translateY(110vh) scale(' + scale + ')';
+      function onKey(event) {
+        if (event.key === 'Escape' || event.key === 'Tab') {
+          if (event.key === 'Escape') event.preventDefault();
+          finishLoader();
+        }
+      }
+      function onResize() { if (window.innerWidth !== width) finishLoader(); }
+      function onVisibility() { if (document.hidden) finishLoader(); }
+      document.addEventListener('keydown',onKey,true);
+      window.addEventListener('resize',onResize,{passive:true});
+      document.addEventListener('visibilitychange',onVisibility);
+      window.addEventListener('pagehide',finishLoader,{once:true});
+      state.cleanups.push(function () {
+        document.removeEventListener('keydown',onKey,true); window.removeEventListener('resize',onResize);
+        document.removeEventListener('visibilitychange',onVisibility); window.removeEventListener('pagehide',finishLoader);
+      });
+      var loaded = 0, total = image ? 2 : 1;
+      function progress() {
+        loaded++;
+        var value = Math.min(100,Math.round(loaded / total * 100));
+        if (state.done) return;
+        if (state.progress) state.progress.textContent = value + '%';
+        root.setAttribute('aria-valuenow',String(value));
+      }
+      var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
+      var ready = [Promise.resolve(fonts).then(progress,progress)];
+      if (image) {
+        var imageReady = typeof image.decode === 'function' ? image.decode() :
+          image.complete ? Promise.resolve() : new Promise(function (resolve) {
+            image.addEventListener('load',resolve,{once:true}); image.addEventListener('error',resolve,{once:true});
+          });
+        ready.push(Promise.resolve(imageReady).then(progress,progress));
+      }
+      function stage(el,frames,options) {
+        if (state.done) return Promise.resolve();
+        var a = animate(el,frames,Object.assign({delay:0,fill:'both'},options));
+        if (!a) return Promise.resolve();
+        state.animations.push(a);
+        return a.finished.catch(function () {});
+      }
+      var resourceTimer;
+      var resources = Promise.race([Promise.all(ready),new Promise(function (resolve) {
+        resourceTimer = setTimeout(resolve,2000);
+      })]).then(function () { clearTimeout(resourceTimer); });
+      resources.then(function () {
+        if (state.done) return;
+        // Atout: the rounded media rises at small scale, then fills the hero.
+        return stage(media,[
+          {transform:'translateY(110vh) scale(' + scale + ')',borderRadius:'4rem'},
+          {transform:'translateY(0rem) scale(' + scale + ')',borderRadius:'4rem'}
+        ],{duration:config.loaderDuration * 1000});
+      }).then(function () {
+        if (state.done) return;
+        parts.forEach(function (part) {
+          stage(part,[{opacity:1},{opacity:0}],{duration:350});
+        });
+        return stage(media,[
+          {transform:'translateY(0rem) scale(' + scale + ')',borderRadius:'4rem'},
+          {transform:'translateY(0rem) scale(1)',borderRadius:radius + 'rem'}
+        ],{duration:config.loaderDuration * 1000,easing:'cubic-bezier(.76,0,.24,1)'});
+      }).then(function () {
+        if (state.done) return;
+        return stage(root,[{opacity:1},{opacity:0}],{duration:config.loaderExit * 1000});
+      }).then(function () { if (!state.done) finishLoader(); }).catch(function () { finishLoader(); });
+    }
     function initCounters(scope) {
-      q(scope, '[data-ki-counter]').forEach(function (el) {
+      q(scope, '[data-animation="counter"],[data-ki-counter]').forEach(function (el) {
         if (counters.has(el) || disabled(el)) return;
         counters.add(el);
         if (reduce.matches || !/\d/.test(el.textContent) || el.querySelector('a,button,input,textarea,select')) return;
@@ -208,10 +373,9 @@
             if (state.frame) cancelAnimationFrame(state.frame);
             while (source.firstChild) el.insertBefore(source.firstChild, source);
             source.remove(); measure.remove(); visual.remove();
-            el.setAttribute('data-ki-counter-state','done'); counterStates.delete(el);
+            counterStates.delete(el);
           }
           state.finish = finish; counterStates.set(el,state);
-          el.setAttribute('data-ki-counter-state','running');
           function render(progress) {
             var eased = 1 - Math.pow(1 - progress, 3), cursor = 0, result = '';
             tokens.forEach(function (token) {
@@ -240,41 +404,36 @@
       animate(el, [{opacity: 0.35, transform: 'scale(1.035)'}, {opacity: 1, transform: 'scale(1)'}]);
     }
     function initReveals(scope) {
-      q(scope, '[data-ki-reveal],[data-animation]').forEach(function (el) {
+      q(scope,'[data-animation],[data-ki-reveal]').forEach(function (el) {
         if (reveals.has(el) || disabled(el)) return;
-        // These two modules own their descendants; no nested duplicate fades.
-        if (el.closest('[data-ki-slider],[data-ki-footer]') || el.matches('[data-ki-nav]') ||
-          el.matches('[data-ki-process-image],[data-ki-stat-image],[data-ki-counter],[data-ki-button-label]') ||
-          el.closest('[data-ki-button-label]')) return;
-        var owner = el.parentElement && el.parentElement.closest('[data-ki-reveal="group"],[data-animation="fade-stagger"]');
+        var hook = el.getAttribute('data-animation') || '';
+        if (el.matches('[data-ki-nav]') && hook === 'load-nav') {
+          reveals.add(el); afterIntro(function () { fade(el,0,true); }); return;
+        }
+        if (el.closest('[data-animation="loading"],[data-ki-slider],[data-ki-footer]') ||
+            el.matches('[data-ki-process-image],[data-ki-stat-image],[data-animation="counter"],[data-ki-counter],[data-animation="button-label"],[data-ki-button-label]') ||
+            el.closest('[data-animation="button-label"],[data-ki-button-label]')) return;
+        var known = /^(fade|fade-stagger|image|load|load-split)$/.test(hook);
+        if (hook && !known) return;
+        var kind = hook === 'image' ? 'image' : hook === 'fade-stagger' ? 'group' :
+          hook === 'load-split' || (hook === 'fade' && /^(H[1-6]|P|SPAN|DIV)$/.test(el.tagName)) ? 'text' :
+            hook ? 'fade' : el.getAttribute('data-ki-reveal') || 'fade';
+        var owner = el.parentElement && el.parentElement.closest('[data-animation="fade-stagger"],[data-ki-reveal="group"]');
         if (owner) return;
         reveals.add(el);
-        var legacy = el.getAttribute('data-animation') || '';
-        var kind = el.getAttribute('data-ki-reveal') ||
-          (legacy === 'image' ? 'image' : legacy === 'fade-stagger' ? 'group' :
-            /^(H[1-6]|P)$/.test(el.tagName) ? 'text' : 'fade');
-        var canMask = kind === 'text' && window.SplitText && typeof window.SplitText.create === 'function' &&
-          window.gsap && typeof el.animate === 'function' && !el.matches('a,button') &&
-          !el.closest('a,button') && !el.querySelector('a,button,input,select,textarea') && !el.isContentEditable;
-        observe(el, function () {
-          el.removeAttribute('data-ki-text-pending');
-          if (kind === 'text') textReveal(el);
-          else if (kind === 'image') imageReveal(el);
-          else if (kind === 'group') {
-            Array.from(el.children).forEach(function (child, i) {
-              fade(child, i * number(el, 'stagger', config.stagger, 0, 0.5));
-            });
-          } else fade(el, 0, legacy === 'load-nav');
-        });
-        // Hide only a successfully observed, non-interactive text entrance.
-        // Opacity preserves the accessible text and native wrapping before entry.
-        if (canMask && pending.has(el)) el.setAttribute('data-ki-text-pending','');
+        if (kind === 'text') { textReveal(el,{observe:hook !== 'load-split',load:hook === 'load-split'}); return; }
+        function play() {
+          if (kind === 'image') imageReveal(el);
+          else if (kind === 'group') Array.from(el.children).forEach(function (child,i) { fade(child,i * config.stagger); });
+          else fade(el);
+        }
+        if (hook === 'load') afterIntro(play); else observe(el,play);
       });
     }
     function initButtons(scope) {
       q(scope, '[data-ki-button]').forEach(function (button) {
         if (buttons.has(button) || disabled(button)) return;
-        var label = button.querySelector('[data-ki-button-label]');
+        var label = button.querySelector('[data-animation="button-label"],[data-ki-button-label]');
         if (!label || label.querySelector('a,button,input')) return;
         buttons.add(button);
         var footerLink = !!button.closest('[data-ki-footer]');
@@ -375,6 +534,37 @@
         var brand = nav.querySelector('.nav--brand'), pinned = [];
         var panel = nav.querySelector('.navbar--bg');
         var groups = Array.from(nav.querySelectorAll('.nav--menu--left,.nav--menu--right'));
+        var lineTop = trigger.querySelector('[data-menu-line="top"]');
+        var lineBottom = trigger.querySelector('[data-menu-line="bottom"]');
+        var iconProgress = 0, iconFrame = 0;
+        function drawIcon(progress) {
+          iconProgress = progress;
+          function draw(line,from,to) {
+            if (!line) return;
+            ['x1','y1','x2','y2'].forEach(function (key,i) {
+              line.setAttribute(key,String(Math.round((from[i] + (to[i]-from[i]) * progress) * 10000) / 10000));
+            });
+          }
+          // SVG coordinates are unitless, not CSS pixel dimensions.
+          draw(lineTop,[1.5,9.5,22.5,9.5],[5,5,19,19]);
+          draw(lineBottom,[1.5,14.5,11.5,14.5],[5,19,19,5]);
+        }
+        function setIcon(value,instant) {
+          if (iconFrame) { cancelAnimationFrame(iconFrame); iconFrame = 0; }
+          if (!lineTop || !lineBottom) return;
+          var target = value ? 1 : 0, from = iconProgress;
+          var duration = config.menuIconDuration * 1000 * Math.abs(target-from);
+          if (instant || reduce.matches || !duration) { drawIcon(target); return; }
+          var start = performance.now();
+          function step(now) {
+            var t = Math.min(1,Math.max(0,(now-start)/duration));
+            var eased = t < 0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
+            drawIcon(from+(target-from)*eased);
+            if (t < 1) iconFrame = requestAnimationFrame(step); else iconFrame = 0;
+          }
+          iconFrame = requestAnimationFrame(step);
+        }
+  
         function links() {
           return Array.from(nav.querySelectorAll('a[href],button,[tabindex="0"]')).filter(function (el) {
             return !el.disabled && !el.closest('[inert]') && el.getClientRects().length > 0;
@@ -385,8 +575,14 @@
             el.classList.toggle('is--open', visible);
           });
           var iconOpen = nav.querySelector('.menu--to-open'), iconClose = nav.querySelector('.menu--to-close');
-          if (iconOpen) iconOpen.classList.toggle('is--hidden', open);
-          if (iconClose) iconClose.classList.toggle('is--visible', open);
+          if (lineTop && lineBottom) {
+            // The same two strokes morph continuously; there is no icon swap.
+            if (iconOpen) iconOpen.classList.remove('is--hidden');
+            if (iconClose) iconClose.classList.remove('is--visible');
+          } else {
+            if (iconOpen) iconOpen.classList.toggle('is--hidden',open);
+            if (iconClose) iconClose.classList.toggle('is--visible',open);
+          }
         }
         function pinHeader() {
           if (pinned.length) return;
@@ -437,7 +633,7 @@
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
         function setOpen(value, restoreFocus, instant) {
           value = Boolean(value && mobile.matches);
-          if (value === open && !(instant && visible)) return;
+          if (value === open && !(instant && visible)) { if (instant) setIcon(value,true); return; }
           var wasVisible = visible, myGeneration = ++generation;
           var fromClip = panel && wasVisible ? getComputedStyle(panel).clipPath : 'inset(0rem 0rem 100% 0rem)';
           var starts = groups.map(function (group) {
@@ -447,6 +643,7 @@
           menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
           if (value && !wasVisible) pinHeader();
           open = value; visible = open || wasVisible;
+          setIcon(open,instant || !mobile.matches);
           nav.setAttribute('data-menu-open', String(open));
           nav.setAttribute('data-ki-menu-state', open ? 'opening' : 'closing');
           trigger.setAttribute('aria-expanded', String(open));
@@ -497,7 +694,7 @@
         }
         nav.setAttribute('data-menu-open', 'false'); nav.setAttribute('data-ki-menu-state', 'closed');
         trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-label', 'Open navigation');
-        paint(); scrollState();
+        drawIcon(0); paint(); scrollState();
         window.addEventListener('scroll', requestScroll, {passive: true});
         trigger.addEventListener('click', function () { setOpen(!open, true); });
         menu.addEventListener('click', function (event) {
@@ -526,7 +723,7 @@
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
         });
         mobile.addEventListener('change', function () { if (!mobile.matches) setOpen(false, false, true); });
-        reduce.addEventListener('change', function () { if (reduce.matches && visible) setOpen(open, false, true); });
+        reduce.addEventListener('change', function () { if (reduce.matches) { setIcon(open,true); if (visible) setOpen(open,false,true); } });
         window.addEventListener('pagehide', function () { setOpen(false, false, true); });
       });
     }
@@ -622,6 +819,7 @@
     function boot() {
       if (booted) return;
       booted = true;
+      safely('loader',initLoader);
       safely('navigation', function () { initNavigation(document); });
       safely('Vimeo', function () { initVideos(document); });
       var fonts = document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve();
@@ -629,7 +827,7 @@
         refresh(); document.dispatchEvent(new CustomEvent('kitown:motion-ready'));
       });
       window.addEventListener('resize', refreshObserverGeometry, {passive:true});
-      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', finishAllText);
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', reflowTexts);
       if ('MutationObserver' in window) {
         var mo = new MutationObserver(function (mutations) {
           var relevant = mutations.some(function (mutation) {
@@ -645,6 +843,7 @@
     }
     reduce.addEventListener('change', function () {
       if (reduce.matches) {
+        finishLoader();
         active.forEach(function (animation) { animation.cancel(); });
         finishAllText();
         Array.from(counterStates.values()).forEach(function (state) { state.finish(); }); active.clear();
@@ -660,6 +859,8 @@
       version: VERSION, config: config, errors: errors, refresh: refresh,
       animate: animate, revealText: textReveal, observe: observe, number: number,
       get reduced() { return reduce.matches; },
+      get loading() { return !!(loaderState && !loaderState.done); },
+      finishLoading: finishLoader,
       get activeAnimations() { return active.size; },
       get activeCounters() { return counterStates.size; }
     };

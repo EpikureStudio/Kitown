@@ -1,4 +1,4 @@
-/* Kitown — Home motion, v1.2.0. Load after style.css and the existing Swiper CSS. */
+/* Kitown — Home motion, v1.3.0. Load after style.css and the existing Swiper CSS. */
 [data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
 [data-ki-slider] [data-ki-slide-image] { transition:scale .9s cubic-bezier(.22,1,.36,1); }
 [data-ki-slider] .portfolio--overlay { transition:opacity .8s cubic-bezier(.22,1,.36,1); }
