@@ -1,9 +1,9 @@
-/* Kitown — Home runtime, v1.3.0.
+/* Kitown — Home runtime, v1.4.0.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.3.0';
+    var VERSION = '1.4.0';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -27,16 +27,47 @@
     function safely(name, fn) {
       try { return fn(); } catch (error) { errors.push({feature: name, message: error.message}); return null; }
     }
-    function paint(state, index, beginning, end, locked) {
-      index = Math.max(0, Math.min(state.slides.length - 1, index || 0));
+    function nearest(values, value) {
+      return values.reduce(function (best, current, i) {
+        return Math.abs(current - value) < Math.abs(values[best] - value) ? i : best;
+      }, 0);
+    }
+    function syncPositions(state) {
+      if (state.instance && !state.instance.destroyed) {
+        state.positions = Array.from(state.instance.snapGrid || [0]);
+        state.slidePositions = Array.from(state.instance.slidesGrid || [0]);
+      } else {
+        var first = state.slides[0].getBoundingClientRect().left;
+        var max = Math.max(0,state.root.scrollWidth - state.root.clientWidth);
+        state.slidePositions = state.slides.map(function (slide) { return slide.getBoundingClientRect().left - first; });
+        state.positions = state.slidePositions.filter(function (position) { return position <= max; });
+        if (!state.positions.length) state.positions = [0];
+        if (max - state.positions[state.positions.length - 1] > 0.5) state.positions.push(max);
+      }
+      if (!state.positions.length) state.positions = [0];
+    }
+    function paint(state, index, beginning, end, locked, currentSlide) {
+      var count = state.positions.length;
+      index = Math.max(0, Math.min(count - 1, index || 0));
       state.index = index;
-      state.slides.forEach(function (slide, i) { slide.setAttribute('data-ki-current', String(i === index)); });
+      state.currentSlide = Math.max(0,Math.min(state.slides.length - 1,currentSlide || 0));
+      state.slides.forEach(function (slide, i) { slide.setAttribute('data-ki-current', String(i === state.currentSlide)); });
+      var restoreFocus = false;
       state.bullets.forEach(function (bullet, i) {
-        var selected = i === index;
+        var available = i < count, selected = available && i === index;
+        if (!available && document.activeElement === bullet) restoreFocus = true;
+        bullet.hidden = !available; bullet.setAttribute('aria-hidden',String(!available));
+        bullet.setAttribute('tabindex',available ? '0' : '-1');
         bullet.classList.toggle('is--active', selected); bullet.setAttribute('aria-current', String(selected));
         var dot = bullet.querySelector('[data-ki-pagination-dot],.pagination--dot');
         if (dot) dot.classList.toggle('is--active', selected);
+        if (available) {
+          var slide = state.slides[nearest(state.slidePositions,state.positions[i])];
+          var title = slide && slide.querySelector('h3[data-animation="fade"],[data-ki-slide-title]');
+          bullet.setAttribute('aria-label','Show residence position ' + (i + 1) + ' of ' + count + (title ? ' — ' + title.textContent.trim() : ''));
+        }
       });
+      if (restoreFocus && state.bullets[index]) state.bullets[index].focus();
       [[state.prev, beginning || locked], [state.next, end || locked]].forEach(function (entry) {
         if (!entry[0]) return;
         entry[0].classList.toggle('is--disabled', Boolean(entry[1]));
@@ -68,23 +99,24 @@
     function moved(state) {
       var instance = state.instance;
       if (!instance || instance.destroyed) return;
-      // Explicit controls own their selected slide. Swiper may normalise realIndex
-      // at a clamped edge; this must never replace the requested third DIV with fourth.
-      var index = state.requestedIndex !== null ? state.requestedIndex :
-        (instance.isEnd ? state.slides.length - 1 : instance.isBeginning ? 0 : instance.realIndex);
-      paint(state, index, index === 0, index === state.slides.length - 1, instance.isLocked);
-      animateSlide(state, state.index);
+      // The real snap grid owns navigation and pagination. A final bounded stop
+      // may show several cards and must not be presented as four fake positions.
+      syncPositions(state);
+      var index = Number.isFinite(instance.snapIndex) ? instance.snapIndex : nearest(state.positions,-instance.translate);
+      paint(state, index, instance.isBeginning, instance.isEnd, instance.isLocked, instance.activeIndex);
+      animateSlide(state, state.currentSlide);
     }
     function initSwiper(state) {
       if (state.instance && !state.instance.destroyed) return;
       if (typeof window.Swiper !== 'function') { initFallback(state); return; }
+      var selected = state.index;
       if (state.fallbackCleanup) { state.fallbackCleanup(); state.fallbackCleanup = null; }
       state.outer.removeAttribute('data-ki-slider-fallback');
       var existing = state.root.swiper;
       state.instance = existing && !existing.destroyed ? existing : new window.Swiper(state.root, {
-        slidesPerView: 'auto', spaceBetween: gap(state) * rem(), speed: speed(state),
-        loop: false, watchOverflow: true, centeredSlides: true, centeredSlidesBounds: true,
-        // Bound the first/last card to the viewport: no trailing blank slide.
+        slidesPerView: 'auto', slidesPerGroup: 1, spaceBetween: gap(state) * rem(), speed: speed(state),
+        loop: false, rewind: false, watchOverflow: true, centeredSlides: false, centeredSlidesBounds: false,
+        // Move by one card and its gap, shortening only the final bounded move.
         keyboard: {enabled: false}, navigation: {enabled: false, addIcons: false},
         a11y: {enabled: true, containerMessage: 'Property slides',
           prevSlideMessage: 'Previous residence', nextSlideMessage: 'Next residence',
@@ -92,16 +124,22 @@
       });
       if (state.instance.navigation && state.instance.navigation.destroy) state.instance.navigation.destroy();
       if (state.instance.keyboard && state.instance.keyboard.disable) state.instance.keyboard.disable();
+      if (state.instance.params.loop && state.instance.loopDestroy) state.instance.loopDestroy();
+      var layout = {slidesPerView:'auto',slidesPerGroup:1,slidesPerGroupSkip:0,slidesPerGroupAuto:false,
+        centeredSlides:false,centeredSlidesBounds:false,loop:false,rewind:false};
+      Object.assign(state.instance.params,layout);
+      if (state.instance.originalParams) Object.assign(state.instance.originalParams,layout);
       state.instance.params.speed = speed(state);
       state.instance.params.spaceBetween = gap(state) * rem();
       state.sync = function () { moved(state); };
-      ['slideChange','snapIndexChange','fromEdge','reachEnd','resize','lock','unlock'].forEach(function (name) {
+      ['slideChange','snapIndexChange','fromEdge','reachEnd','resize','lock','unlock','update','transitionEnd'].forEach(function (name) {
         state.instance.on(name, state.sync);
       });
       state.beforeResize = function () { state.instance.params.spaceBetween = gap(state) * rem(); };
       state.instance.on('beforeResize', state.beforeResize);
-      state.instance.on('touchStart', function () { state.requestedIndex = null; });
-      state.instance.update(); moved(state);
+      state.instance.update();
+      syncPositions(state);
+      state.instance.slideTo(Math.min(selected,state.positions.length - 1),0,false); moved(state);
     }
     function initFallback(state) {
       if (state.fallbackCleanup) return;
@@ -110,36 +148,31 @@
       var pending = 0;
       function update() {
         pending = 0;
-        var left = state.root.getBoundingClientRect().left;
-        var index = state.slides.reduce(function (best, slide, i) {
-          return Math.abs(slide.getBoundingClientRect().left - left) <
-            Math.abs(state.slides[best].getBoundingClientRect().left - left) ? i : best;
-        }, 0);
-        var end = state.root.scrollWidth - state.root.clientWidth - state.root.scrollLeft <= 1;
-        if (state.requestedIndex !== null) index = state.requestedIndex;
-        else if (end) index = state.slides.length - 1;
-        paint(state, index, index === 0, index === state.slides.length - 1, false);
+        syncPositions(state);
+        var index = nearest(state.positions,state.root.scrollLeft);
+        var slideIndex = nearest(state.slidePositions,state.root.scrollLeft);
+        var max = state.positions[state.positions.length - 1];
+        paint(state,index,state.root.scrollLeft <= 1,max - state.root.scrollLeft <= 1,max <= 0,slideIndex);
       }
       function request() { if (!pending) pending = requestAnimationFrame(update); }
       state.root.addEventListener('scroll', request, {passive: true});
+      state.fallbackUpdate = update;
       state.fallbackCleanup = function () {
         state.root.removeEventListener('scroll', request);
         if (pending) cancelAnimationFrame(pending);
         state.root.scrollLeft = 0;
+        state.fallbackUpdate = null;
       };
       update();
     }
     function select(state, index, instant) {
-      index = Math.max(0, Math.min(state.slides.length - 1, index));
-      state.requestedIndex = index;
+      syncPositions(state);
+      index = Math.max(0, Math.min(state.positions.length - 1, index));
       if (state.instance && !state.instance.destroyed) {
         state.instance.slideTo(index, instant ? 0 : speed(state)); moved(state); return;
       }
-      var slide = state.slides[index];
-      if (!slide) return;
-      var left = state.root.scrollLeft + slide.getBoundingClientRect().left - state.root.getBoundingClientRect().left;
-      state.root.scrollTo({left: left, behavior: reduce.matches || instant ? 'auto' : 'smooth'});
-      paint(state, index, index === 0, index === state.slides.length - 1, false);
+      state.root.scrollTo({left:state.positions[index],behavior:reduce.matches || instant ? 'auto' : 'smooth'});
+      if (state.fallbackUpdate) state.fallbackUpdate();
     }
     function initSliders() {
       document.querySelectorAll('[data-ki-slider]').forEach(function (outer) {
@@ -152,7 +185,8 @@
         if (!slides.length) return;
         var state = {outer: outer, root: root, slides: slides,
           prev: outer.querySelector('[data-portfolio-prev]'), next: outer.querySelector('[data-portfolio-next]'),
-          bullets: Array.from(outer.querySelectorAll('[data-ki-pagination-item]')), revealed: new WeakSet(), index: 0, requestedIndex: 0};
+          bullets: Array.from(outer.querySelectorAll('[data-ki-pagination-item]')), revealed: new WeakSet(), index: 0,
+          currentSlide:0,positions:[0],slidePositions:[0]};
         sliders.set(outer, state);
         function prev() { select(state, state.index - 1); }
         function next() { select(state, state.index + 1); }
@@ -162,11 +196,10 @@
           if (state.prev) state.prev.removeEventListener('click', prev);
           if (state.next) state.next.removeEventListener('click', next);
         };
-        root.addEventListener('pointerdown', function () { state.requestedIndex = null; });
         outer.addEventListener('keydown', function (event) {
           if (event.target.closest('a,input,textarea,select')) return;
           var index = event.key === 'ArrowRight' ? state.index + 1 : event.key === 'ArrowLeft' ? state.index - 1 :
-            event.key === 'Home' ? 0 : event.key === 'End' ? slides.length - 1 : null;
+            event.key === 'Home' ? 0 : event.key === 'End' ? state.positions.length - 1 : null;
           if (index === null) return;
           event.preventDefault(); select(state, index);
           if (event.target.matches('[data-ki-pagination-item]') && state.bullets[state.index]) state.bullets[state.index].focus();
@@ -174,11 +207,9 @@
         state.bullets.forEach(function (bullet, index) {
           // The four editable DIV controls from Webflow remain the controls.
           bullet.setAttribute('role', 'button'); bullet.setAttribute('tabindex', '0');
-          var title = slides[index] && slides[index].querySelector('h3[data-animation="fade"],[data-ki-slide-title]');
-          if (title) bullet.setAttribute('aria-label', 'Show ' + title.textContent.trim());
-          bullet.addEventListener('click', function () { select(state, index); });
+          bullet.addEventListener('click', function () { if (!bullet.hidden) select(state, index); });
           bullet.addEventListener('keydown', function (event) {
-            if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(state, index); }
+            if (!bullet.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); select(state, index); }
           });
         });
         initSwiper(state);
@@ -269,7 +300,7 @@
           state.instance.params.speed = speed(state); state.instance.params.spaceBetween = gap(state) * rem();
           if (reduce.matches) state.instance.slideTo(state.instance.activeIndex, 0);
           var selected = state.index; state.instance.update(); select(state, selected, true);
-        }
+        } else if (state.fallbackUpdate) state.fallbackUpdate();
       });
     }
     function initProcesses() {

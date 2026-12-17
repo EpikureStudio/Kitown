@@ -1,4 +1,4 @@
-/* Kitown — Home motion, v1.3.0. Load after style.css and the existing Swiper CSS. */
+/* Kitown — Home motion, v1.4.0. Load after style.css and the existing Swiper CSS. */
 [data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
 [data-ki-slider] [data-ki-slide-image] { transition:scale .9s cubic-bezier(.22,1,.36,1); }
 [data-ki-slider] .portfolio--overlay { transition:opacity .8s cubic-bezier(.22,1,.36,1); }
@@ -7,6 +7,7 @@
 [data-ki-slider] .portfolio--item:focus-visible [data-ki-slide-image] { scale:1.045; }
 [data-ki-slider] .portfolio--item:focus-visible .portfolio--bottom { translate:0 -.25rem; }
 [data-ki-slider] [data-ki-pagination-item] { transition:color .3s ease; }
+[data-ki-slider] [data-ki-pagination-item][hidden] { display:none; }
 [data-ki-slider] [data-ki-pagination-dot] {
   transition:scale .4s cubic-bezier(.22,1,.36,1),background-color .3s ease,border-color .3s ease;
 }
@@ -28,7 +29,7 @@
   [data-ki-slider] .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; scale:1.04; }
 }
 /* Fallback only if the single existing Swiper bundle is unavailable. */
-[data-ki-slider][data-ki-slider-fallback="true"] [data-ki-swiper] { overflow-x:auto; scroll-snap-type:x mandatory; }
+[data-ki-slider][data-ki-slider-fallback="true"] [data-ki-swiper] { overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:var(--_sizes---page-padding,0rem); }
 [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-slider-track] { display:flex; gap:var(--ki-slider-gap,.5rem); }
 [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-slide] { flex-shrink:0; scroll-snap-align:start; }
 /* Enabled only after measuring card heights. Mobile and tall cards stay in flow. */
