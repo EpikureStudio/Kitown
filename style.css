@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.1.0. Load after native Webflow CSS.
+/* Kitown — common motion, v1.2.0. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -26,19 +26,24 @@
    [data-ki-footer] .social--link {
      transition:color .35s ease,background-color .35s ease,border-color .35s ease;
    }
-   [data-ki-footer] .social--icon { transition:transform .6s cubic-bezier(.22,1,.36,1); }
+   [data-ki-footer] .social--icon { transform:none; translate:none; rotate:none; scale:none; }
    [data-ki-footer] .social--link:focus-visible { color:#fff; background-color:#083a42; border-color:#083a42; }
-   [data-ki-footer] .social--link:focus-visible .social--icon { transform:translateY(-.125rem); }
    @media (hover:hover) and (pointer:fine) {
      [data-ki-footer] .social--link:hover { color:#fff; background-color:#083a42; border-color:#083a42; }
-     [data-ki-footer] .social--link:hover .social--icon { transform:translateY(-.125rem) rotate(-5deg); }
    }
    /* Editable source IMG supplies this background at runtime; no hard-coded asset URL. */
    [data-ki-footer-ready="true"] [data-ki-footer-media] {
      background-size:cover; background-position:center; background-repeat:no-repeat; background-attachment:fixed;
    }
    [data-ki-footer-ready="true"] [data-ki-footer-background] { opacity:0; }
-   .text--word { display:inline-block; vertical-align:baseline; }
+   /* Real SplitText lines. Original markup returns at completion or on reflow. */
+   [data-ki-text-pending] { opacity:0; }
+   .text--line-mask { overflow:clip; }
+   .text--line { transform-origin:0% 100%; }
+   [data-ki-counter] { position:relative; }
+   .counter--source { position:absolute; width:.0625rem; height:.0625rem; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+   .counter--measure { visibility:hidden; }
+   .counter--visual { position:absolute; inset:0rem; pointer-events:none; }
    /* The native is--scrolled combo owns colour; the external file owns its transition. */
    [data-ki-nav] { transition:background-color .4s ease,box-shadow .4s ease; }
    [data-ki-nav].is--scrolled { box-shadow:0rem .0625rem 0rem rgba(255,255,255,.08); }
@@ -61,9 +66,18 @@
      [data-ki-footer] [data-ki-footer-arrow] { transform:none; }
    }
    @media print {
-     .text--word,[data-ki-reveal],[data-ki-footer-part] { opacity:1 !important; transform:none !important; }
+     .text--line,[data-ki-reveal],[data-ki-footer-part] { opacity:1 !important; transform:none !important; }
      .button--label-copy { display:none; }
      [data-ki-footer-background] { opacity:1 !important; }
      [data-ki-nav] { position:static !important; }
    }
+   
+   @media print {
+     .counter--source { position:static; width:auto; height:auto; overflow:visible; clip-path:none; white-space:inherit; }
+     .counter--measure,.counter--visual { display:none; }
+   }
+   /* Keep the focus ring visible around a white-on-teal social control. */
+   [data-ki-footer] .social--link:focus-visible { outline-color:#083a42; }
+   
+   @media (prefers-reduced-motion:reduce) { [data-ki-text-pending] { opacity:1 !important; } }
    

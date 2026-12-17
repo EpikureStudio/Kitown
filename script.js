@@ -1,23 +1,25 @@
-/* Kitown — common runtime, v1.1.0. No GSAP, SplitText or smooth-scroll dependency.
+/* Kitown — common runtime, v1.2.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.1.0';
+    var VERSION = '1.2.0';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
     }
   
     var defaults = {
-      duration: 1.05, delay: 0, stagger: 0.14, distance: 1.5,
+      duration: 1, delay: 0, stagger: 0.0625, distance: 1.5,
       start: 88, buttonDuration: 0.545, footerDuration: 1.05,
-      footerStagger: 0.12, menuDuration: 0.65, easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
+      footerStagger: 0.12, menuDuration: 0.65, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
     };
     var config = Object.assign({}, defaults, window.KitownMotionConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var hover = window.matchMedia('(hover: hover) and (pointer: fine)');
     var active = new Set();
+    var textSplits = new Map(), counterStates = new Map(), counters = new WeakSet();
+    var splitRegistered = false;
     var buttons = new WeakSet(), reveals = new WeakSet(), footers = new WeakSet();
     var navs = new WeakSet(), skips = new WeakSet(), videos = new WeakSet();
     var pending = new Map(), observers = new Map(), cleanups = [];
@@ -70,7 +72,7 @@
     }
     function observe(el, play) {
       if (reduce.matches || disabled(el) || !('IntersectionObserver' in window)) { play(); return; }
-      var start = number(el, 'start', config.start, 10, 100);
+      var start = number(el, 'start', el.getAttribute('data-ki-reveal') === 'text' ? config.textStart : config.start, 10, 100);
       var observer = observers.get(start);
       if (!observer) {
         observer = new IntersectionObserver(function (entries) {
@@ -81,7 +83,7 @@
             observer.unobserve(entry.target);
             if (fn) safely('reveal', fn);
           });
-        }, {rootMargin: '0% 0% -' + (100 - start) + '% 0%', threshold: 0.01});
+        }, {rootMargin: '0% 0% -' + ((100 - start) / 100 * window.innerHeight) + 'px 0%', threshold: 0.01});
         observers.set(start, observer);
       }
       pending.set(el, play);
@@ -99,60 +101,138 @@
         delay: (number(el, 'delay', config.delay, 0, 3) + (delay || 0)) * 1000
       });
     }
-    function splitWords(el) {
-      if (el.querySelector('.text--word')) return Array.from(el.querySelectorAll('.text--word'));
-      var walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      var texts = [], node;
-      while ((node = walker.nextNode())) {
-        if (node.parentElement.closest('script,style,textarea,svg,[aria-hidden="true"],[data-ki-no-split]')) continue;
-        if (/\S/.test(node.nodeValue)) texts.push(node);
-      }
-      texts.forEach(function (text) {
-        var fragment = document.createDocumentFragment();
-        text.nodeValue.split(/(\s+)/).forEach(function (part) {
-          if (!part) return;
-          if (/^\s+$/.test(part)) fragment.appendChild(document.createTextNode(part));
-          else {
-            var span = document.createElement('span');
-            span.className = 'text--word';
-            span.textContent = part;
-            fragment.appendChild(span);
-          }
-        });
-        text.replaceWith(fragment);
-      });
-      return Array.from(el.querySelectorAll('.text--word'));
+    function finishText(state) {
+      if (state.done) return;
+      state.done = true;
+      state.animations.forEach(function (animation) { animation.cancel(); });
+      if (state.observer) state.observer.disconnect();
+      if (state.split) state.split.revert();
+      textSplits.delete(state.el);
+    }
+    function finishAllText() {
+      Array.from(textSplits.values()).forEach(finishText);
+    }
+    function refreshObserverGeometry() {
+      finishAllText();
+      var waiting = Array.from(pending.entries());
+      pending.clear();
+      observers.forEach(function (observer) { observer.disconnect(); }); observers.clear();
+      waiting.forEach(function (entry) { if (entry[0].isConnected) observe(entry[0],entry[1]); });
     }
     function textReveal(el) {
-      if (reduce.matches || disabled(el) || typeof el.animate !== 'function') return;
-      // Never split a control's accessible label or a paragraph containing
-      // interactive descendants. Those fade as a single unit.
+      if (reduce.matches || disabled(el) || typeof el.animate !== 'function' || textSplits.has(el)) return;
       if (el.matches('a,button') || el.querySelector('a,button,input,select,textarea') || el.isContentEditable) {
         fade(el); return;
       }
-      var words = splitWords(el);
-      if (!words.length) return;
-      var mode = el.getAttribute('data-ki-split') || (/^H[1-6]$/.test(el.tagName) ? 'words' : 'lines');
-      var tops = [], groups = new Map();
-      words.forEach(function (word, index) {
-        var top = word.getBoundingClientRect().top;
-        var line = tops.findIndex(function (value) { return Math.abs(value - top) < 2; });
-        if (line < 0) { line = tops.length; tops.push(top); }
-        groups.set(word, mode === 'words' ? index : line);
-      });
-      var count = mode === 'words' ? words.length : tops.length;
-      var stagger = Math.min(number(el, 'stagger', mode === 'words' ? 0.055 : config.stagger, 0, 0.5), 1.3 / Math.max(1, count - 1));
-      var duration = number(el, 'duration', config.duration, 0, 5) * 1000;
-      var delay = number(el, 'delay', config.delay, 0, 3);
-      var distance = number(el, 'distance', config.distance, 0, 6);
-      var withinLine = new Map();
-      words.forEach(function (word) {
-        var group = groups.get(word), inLine = withinLine.get(group) || 0;
-        withinLine.set(group, inLine + 1);
-        animate(word, [
-          {opacity: 0, transform: 'translateY(' + distance + 'rem)'},
-          {opacity: 1, transform: 'translateY(0rem)'}
-        ], {duration: duration, delay: (delay + group * stagger + (mode === 'lines' ? Math.min(inLine * 0.012, 0.12) : 0)) * 1000});
+      var Split = window.SplitText;
+      if (!Split || typeof Split.create !== 'function' || !window.gsap) {
+        // Functional fallback only: never load a second library or fake word stagger.
+        fade(el); return;
+      }
+      var state = {el:el, split:null, animations:[], observer:null, done:false};
+      textSplits.set(el, state);
+      var width = el.getBoundingClientRect().width;
+      try {
+        if (!splitRegistered && typeof window.gsap.registerPlugin === 'function') {
+          window.gsap.registerPlugin(Split); splitRegistered = true;
+        }
+        state.split = Split.create(el, {
+          type:'lines', mask:'lines', linesClass:'text--line', aria:'none', autoSplit:false
+        });
+        // SplitText's generated mask names split double-hyphen class tokens.
+        // Normalise the runtime wrappers to the project's class grammar.
+        (state.split.masks || []).forEach(function (mask) { mask.className = 'text--line-mask'; });
+        var lines = state.split.lines || [];
+        var remaining = lines.length;
+        if (!remaining) { finishText(state); return; }
+        var duration = number(el, 'duration', config.duration, 0, 5) * 1000;
+        var stagger = number(el, 'stagger', config.stagger, 0, 0.5);
+        var delay = number(el, 'delay', config.delay, 0, 3);
+        lines.forEach(function (line, index) {
+          var animation = animate(line, [
+            {transform:'translateY(120%) rotate(0.001deg)'},
+            {transform:'translateY(0%) rotate(0deg)'}
+          ], {duration:duration, delay:(delay + index * stagger) * 1000, easing:config.textEase});
+          if (!animation) { remaining--; return; }
+          state.animations.push(animation);
+          var previous = animation.onfinish;
+          animation.onfinish = function () {
+            if (previous) previous();
+            remaining--;
+            if (!remaining) finishText(state);
+          };
+        });
+        if (!remaining) { finishText(state); return; }
+        // Masks exist only during the entrance. Finish immediately on reflow,
+        // then restore the original markup so all later widths wrap naturally.
+        if ('ResizeObserver' in window) {
+          state.observer = new ResizeObserver(function (entries) {
+            if (entries.some(function (entry) { return Math.abs(entry.contentRect.width - width) > 0.5; })) finishText(state);
+          });
+          state.observer.observe(el);
+        }
+      } catch (error) {
+        finishText(state);
+        fade(el);
+        if (config.debug) console.warn('[Kitown] Text mask fallback', error.message);
+      }
+    }
+    function initCounters(scope) {
+      q(scope, '[data-ki-counter]').forEach(function (el) {
+        if (counters.has(el) || disabled(el)) return;
+        counters.add(el);
+        if (reduce.matches || !/\d/.test(el.textContent) || el.querySelector('a,button,input,textarea,select')) return;
+        observe(el, function () {
+          if (reduce.matches || disabled(el)) return;
+          var original = el.textContent;
+          var tokens = Array.from(original.matchAll(/\d+(?:[.,]\d+)?/g)).map(function (match) {
+            var raw = match[0], separator = raw.indexOf(',') >= 0 ? ',' : '.';
+            return {raw:raw, value:Number(raw.replace(',','.')), index:match.index,
+              decimals:(raw.split(separator)[1] || '').length, separator:separator};
+          });
+          if (!tokens.length || tokens.some(function (token) { return !Number.isFinite(token.value); })) return;
+          var duration = number(el, 'counter-duration', config.counterDuration, 0, 8) * 1000;
+          if (!duration) return;
+          var source = document.createElement('span'); source.className = 'counter--source';
+          while (el.firstChild) source.appendChild(el.firstChild);
+          var measure = document.createElement('span'); measure.className = 'counter--measure';
+          measure.textContent = original; measure.setAttribute('aria-hidden','true');
+          var visual = document.createElement('span'); visual.className = 'counter--visual';
+          visual.textContent = original; visual.setAttribute('aria-hidden','true');
+          el.append(source, measure, visual);
+          var start = performance.now() + number(el, 'counter-delay', 0.08, 0, 3) * 1000;
+          var state = {el:el, frame:0, done:false};
+          function finish() {
+            if (state.done) return;
+            state.done = true;
+            if (state.frame) cancelAnimationFrame(state.frame);
+            while (source.firstChild) el.insertBefore(source.firstChild, source);
+            source.remove(); measure.remove(); visual.remove();
+            el.setAttribute('data-ki-counter-state','done'); counterStates.delete(el);
+          }
+          state.finish = finish; counterStates.set(el,state);
+          el.setAttribute('data-ki-counter-state','running');
+          function render(progress) {
+            var eased = 1 - Math.pow(1 - progress, 3), cursor = 0, result = '';
+            tokens.forEach(function (token) {
+              var value = (token.value * eased).toFixed(token.decimals);
+              if (token.separator === ',') value = value.replace('.',',');
+              if (/^0\d/.test(token.raw) && !token.decimals) value = value.padStart(token.raw.length,'0');
+              result += original.slice(cursor,token.index) + value;
+              cursor = token.index + token.raw.length;
+            });
+            return result + original.slice(cursor);
+          }
+          function step(now) {
+            if (state.done) return;
+            if (reduce.matches || !el.isConnected || disabled(el)) { finish(); return; }
+            var progress = Math.max(0,Math.min(1,(now - start) / duration));
+            if (now >= start) visual.textContent = render(progress);
+            if (progress >= 1) { finish(); return; }
+            state.frame = requestAnimationFrame(step);
+          }
+          state.frame = requestAnimationFrame(step);
+        });
       });
     }
     function imageReveal(el) {
@@ -164,7 +244,8 @@
         if (reveals.has(el) || disabled(el)) return;
         // These two modules own their descendants; no nested duplicate fades.
         if (el.closest('[data-ki-slider],[data-ki-footer]') || el.matches('[data-ki-nav]') ||
-          el.matches('[data-ki-process-image]')) return;
+          el.matches('[data-ki-process-image],[data-ki-stat-image],[data-ki-counter],[data-ki-button-label]') ||
+          el.closest('[data-ki-button-label]')) return;
         var owner = el.parentElement && el.parentElement.closest('[data-ki-reveal="group"],[data-animation="fade-stagger"]');
         if (owner) return;
         reveals.add(el);
@@ -172,7 +253,11 @@
         var kind = el.getAttribute('data-ki-reveal') ||
           (legacy === 'image' ? 'image' : legacy === 'fade-stagger' ? 'group' :
             /^(H[1-6]|P)$/.test(el.tagName) ? 'text' : 'fade');
+        var canMask = kind === 'text' && window.SplitText && typeof window.SplitText.create === 'function' &&
+          window.gsap && typeof el.animate === 'function' && !el.matches('a,button') &&
+          !el.closest('a,button') && !el.querySelector('a,button,input,select,textarea') && !el.isContentEditable;
         observe(el, function () {
+          el.removeAttribute('data-ki-text-pending');
           if (kind === 'text') textReveal(el);
           else if (kind === 'image') imageReveal(el);
           else if (kind === 'group') {
@@ -181,6 +266,9 @@
             });
           } else fade(el, 0, legacy === 'load-nav');
         });
+        // Hide only a successfully observed, non-interactive text entrance.
+        // Opacity preserves the accessible text and native wrapping before entry.
+        if (canMask && pending.has(el)) el.setAttribute('data-ki-text-pending','');
       });
     }
     function initButtons(scope) {
@@ -197,6 +285,14 @@
           var copy = document.createElement('span'); copy.className = 'button--label-copy';
           copy.textContent = inner.textContent; copy.setAttribute('aria-hidden', 'true');
           label.classList.add('button--label-mask'); label.append(inner, copy);
+        }
+        var arrow = button.querySelector('[data-ki-cta-arrow]');
+        if (arrow && !arrow.querySelector('.cta--arrow-mark')) {
+          var mark = document.createElement('span'); mark.className = 'cta--arrow-mark';
+          while (arrow.firstChild) mark.appendChild(arrow.firstChild);
+          var arrowCopy = document.createElement('span'); arrowCopy.className = 'cta--arrow-copy';
+          arrowCopy.textContent = mark.textContent; arrowCopy.setAttribute('aria-hidden','true');
+          arrow.append(mark,arrowCopy);
         }
         button.style.setProperty('--ki-button-duration', number(button, 'duration', config.buttonDuration, 0, 3) + 's');
         function paint() {
@@ -519,6 +615,7 @@
       safely('navigation', function () { initNavigation(scope); });
       safely('Vimeo', function () { initVideos(scope); });
       safely('buttons', function () { initButtons(scope); });
+      safely('counters', function () { initCounters(scope); });
       safely('footer', function () { initFooters(scope); });
       safely('texts and images', function () { initReveals(scope); });
     }
@@ -531,12 +628,14 @@
       Promise.race([fonts, new Promise(function (resolve) { setTimeout(resolve, 1000); })]).then(function () {
         refresh(); document.dispatchEvent(new CustomEvent('kitown:motion-ready'));
       });
+      window.addEventListener('resize', refreshObserverGeometry, {passive:true});
+      if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', finishAllText);
       if ('MutationObserver' in window) {
         var mo = new MutationObserver(function (mutations) {
           var relevant = mutations.some(function (mutation) {
             return Array.from(mutation.addedNodes).some(function (node) {
-              return node.nodeType === 1 && (node.matches('[data-ki-reveal],[data-animation],[data-ki-button],[data-ki-footer],[data-vimeo-bg-init],[data-ki-nav]') ||
-                node.querySelector('[data-ki-reveal],[data-animation],[data-ki-button],[data-ki-footer],[data-vimeo-bg-init],[data-ki-nav]'));
+              return node.nodeType === 1 && (node.matches('[data-ki-reveal],[data-animation],[data-ki-button],[data-ki-counter],[data-ki-footer],[data-vimeo-bg-init],[data-ki-nav]') ||
+                node.querySelector('[data-ki-reveal],[data-animation],[data-ki-button],[data-ki-counter],[data-ki-footer],[data-vimeo-bg-init],[data-ki-nav]'));
             });
           });
           if (relevant && !queued) { queued = true; requestAnimationFrame(function () { queued = false; refresh(); }); }
@@ -546,7 +645,9 @@
     }
     reduce.addEventListener('change', function () {
       if (reduce.matches) {
-        active.forEach(function (animation) { animation.cancel(); }); active.clear();
+        active.forEach(function (animation) { animation.cancel(); });
+        finishAllText();
+        Array.from(counterStates.values()).forEach(function (state) { state.finish(); }); active.clear();
         pending.forEach(function (play) { safely('reduced motion', play); });
         pending.clear(); observers.forEach(function (observer) { observer.disconnect(); });
       }
@@ -559,7 +660,8 @@
       version: VERSION, config: config, errors: errors, refresh: refresh,
       animate: animate, revealText: textReveal, observe: observe, number: number,
       get reduced() { return reduce.matches; },
-      get activeAnimations() { return active.size; }
+      get activeAnimations() { return active.size; },
+      get activeCounters() { return counterStates.size; }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once: true});
     else boot();

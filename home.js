@@ -1,9 +1,9 @@
-/* Kitown — Home runtime, v1.1.0.
+/* Kitown — Home runtime, v1.2.0.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.1.0';
+    var VERSION = '1.2.0';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -11,7 +11,7 @@
       processScale: 0.94, processTilt: 5, processShade: 0.16, processSmoothness: 0.14}, window.KitownHomeConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var desktop = window.matchMedia('(min-width: 62rem)');
-    var sliders = new Map(), processes = new Map(), errors = [];
+    var sliders = new Map(), processes = new Map(), figures = new WeakSet(), errors = [];
     var booted = false, queued = false, pendingScroll = 0;
     function motion() { return window.KitownMotion; }
     function editing() {
@@ -190,6 +190,22 @@
         }
       });
     }
+    function initFigures() {
+      var api = motion();
+      if (!api || editing()) return;
+      document.querySelectorAll('[data-ki-stat]').forEach(function (card) {
+        if (figures.has(card) || card.closest('[data-ki-motion="off"]')) return;
+        figures.add(card);
+        var media = card.querySelector('[data-ki-stat-media]');
+        var image = card.querySelector('[data-ki-stat-image]');
+        if (!media || !image) return;
+        api.observe(media, function () {
+          if (reduce.matches) return;
+          api.animate(media,[{clipPath:'inset(0rem 0rem 15% 0rem)'},{clipPath:'inset(0rem)'}],{duration:1000,delay:0});
+          api.animate(image,[{transform:'scale(1.1)'},{transform:'scale(1)'}],{duration:1200,delay:0});
+        });
+      });
+    }
     function resetProcess(state) {
       state.root.removeAttribute('data-ki-process-ready'); state.enabled = false;
       state.root.style.removeProperty('--ki-process-top');
@@ -305,7 +321,7 @@
       processes.forEach(function (state, root) {
         if (!root.isConnected) { if (state.observer) state.observer.disconnect(); processes.delete(root); }
       });
-      safely('slider', initSliders); safely('process', initProcesses);
+      safely('slider', initSliders); safely('process', initProcesses); safely('Key Figures',initFigures);
     }
     function boot() {
       if (booted) return; booted = true; refresh();
@@ -319,7 +335,7 @@
         var mo = new MutationObserver(function (mutations) {
           var changed = mutations.some(function (mutation) {
             return Array.from(mutation.addedNodes).concat(Array.from(mutation.removedNodes)).some(function (node) {
-              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process]') || node.querySelector('[data-ki-slider],[data-ki-process]'));
+              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process],[data-ki-stat]') || node.querySelector('[data-ki-slider],[data-ki-process],[data-ki-stat]'));
             });
           });
           if (changed && !queued) { queued = true; requestAnimationFrame(function () { queued = false; refresh(); }); }
