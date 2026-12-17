@@ -1,5 +1,10 @@
-/* Kitown — Contact states, v1.1.0. Layout remains on native Webflow classes.
+/* Kitown — Contact states, v1.1.1. Layout remains on native Webflow classes.
    Load after the shared style.css. */
+/* Contact ends with a form. Its footer must stay after the content instead of
+   inheriting the overlap used below Home/About CTAs. Works with both the
+   published base footer and the native Contact variant. */
+   [data-ki-page="contact"] ~ [data-ki-footer] { margin-top:0rem; }
+
    [data-ki-page="contact"] .form--input::placeholder { color:#747f80; opacity:.7; }
    [data-ki-page="contact"] .form--input:focus {
      border-color:var(--_colors---main,#083a42);
