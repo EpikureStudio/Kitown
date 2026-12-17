@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.5. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.6. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.5';
+    var VERSION = '1.3.6';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -24,6 +24,7 @@
     var splitRegistered = false;
     var buttons = new WeakSet(), reveals = new WeakSet(), footers = new WeakSet();
     var navs = new WeakSet(), skips = new WeakSet(), videos = new WeakSet();
+    var waitingVideos = new WeakMap();
     var pending = new Map(), observers = new Map(), cleanups = [];
     var booted = false, queued = false, sdkPromise;
     var errors = [];
@@ -893,19 +894,43 @@
         var iframe = root.querySelector('.vimeo-bg__iframe'), poster = root.querySelector('.vimeo-bg__placeholder');
         var play = root.querySelector('[data-vimeo-control="play"]'), pause = root.querySelector('[data-vimeo-control="pause"]');
         if (!iframe || !poster || !play || !pause) return;
-        videos.add(root);
         var waitSetting = root.getAttribute('data-vimeo-wait-for-loader');
         var waitForLoader = waitSetting === 'true' ||
           (waitSetting !== 'false' && !!root.closest('.hero--parent'));
-        var released = !waitForLoader || loaderDone;
+        // Keep about:blank until the loader has really finished. A fresh Vimeo
+        // iframe starts at zero naturally; no initial pause or seek can deadlock it.
+        if (waitForLoader && (!loaderDone || document.hidden)) {
+          root.setAttribute('data-vimeo-waiting-for-loader', 'true');
+          if (!waitingVideos.has(root)) {
+            function cancelWait() {
+              document.removeEventListener('kitown:loading-complete', mountAfterLoader);
+              document.removeEventListener('visibilitychange', mountAfterLoader);
+              waitingVideos.delete(root);
+            }
+            function mountAfterLoader() {
+              if (!root.isConnected) { cancelWait(); return; }
+              if (!loaderDone || document.hidden) return;
+              cancelWait(); initVideos(root);
+            }
+            waitingVideos.set(root, cancelWait);
+            document.addEventListener('kitown:loading-complete', mountAfterLoader);
+            document.addEventListener('visibilitychange', mountAfterLoader);
+          }
+          return;
+        }
+        if (waitingVideos.has(root)) waitingVideos.get(root)();
+        videos.add(root);
+        root.setAttribute('data-vimeo-waiting-for-loader', 'false');
         var autoplay = root.getAttribute('data-vimeo-autoplay') !== 'false';
-        var player = null, ready = false, playing = false, started = false;
-        var rewound = false, starting = false, manual = false, command = 0;
-        root.setAttribute('data-vimeo-waiting-for-loader',String(!released));
+        var player = null, manual = false;
+        function autoAllowed() {
+          return autoplay && !reduce.matches && !document.hidden && root.isConnected &&
+            root.getAttribute('data-vimeo-paused-by-user') !== 'true';
+        }
+        var nativeAutoplay = autoAllowed() ? '1' : '0';
         var url = new URL('https://player.vimeo.com/video/' + info.id);
-        // background=1 enables Vimeo autoplay. Keep a chromeless, muted player
-        // without autoplay, and let the loader's real completion release playback.
-        Object.entries({background: '0', autoplay: '0', muted: '1', loop: '1',
+        // Restore Vimeo's native background playback, now safely after the gate.
+        Object.entries({background: nativeAutoplay, autoplay: nativeAutoplay, muted: '1', loop: '1',
           controls: '0', playsinline: '1', preload: 'auto', title: '0', byline: '0',
           portrait: '0', dnt: '1'}).forEach(function (pair) {
           url.searchParams.set(pair[0], pair[1]);
@@ -922,70 +947,37 @@
         if ('ResizeObserver' in window) { var ro = new ResizeObserver(fit); ro.observe(root); cleanups.push(function () { ro.disconnect(); }); }
         else window.addEventListener('resize', fit, {passive: true});
         function controls(value) {
-          playing = value;
           var focused = document.activeElement === (value ? play : pause);
           play.classList.toggle('is--visible', !value); pause.classList.toggle('is--visible', value);
           root.setAttribute('data-vimeo-playing', String(value));
           if (focused) (value ? pause : play).focus();
         }
-        function failed() { starting = false; poster.classList.remove('is--hidden'); controls(false); }
-        function allowed() {
-          return released && ready && root.isConnected && !document.hidden && !editing() &&
-            root.getAttribute('data-vimeo-paused-by-user') !== 'true' &&
-            (manual || (autoplay && !reduce.matches));
+        function failed() { poster.classList.remove('is--hidden'); controls(false); }
+        function command(method) {
+          if (!player) return;
+          try { Promise.resolve(player[method]()).catch(failed); } catch (_) { failed(); }
         }
-        function suspend() {
-          command++; starting = false;
-          if (player) player.pause().catch(failed);
-        }
-        function startPlayback() {
-          if (!allowed() || playing || starting) return;
-          starting = true;
-          var request = ++command;
-          function begin() {
-            if (request !== command) return;
-            if (!allowed() || playing) { starting = false; return; }
-            try {
-              Promise.resolve(player.play()).then(function () {
-                if (request === command) starting = false;
-              }).catch(function () { if (request === command) failed(); });
-            } catch (_) { if (request === command) failed(); }
-          }
-          if (!started && !rewound && typeof player.setCurrentTime === 'function') {
-            // Seeking an unplayed Vimeo video can itself start it. Never seek
-            // until the loader is gone and playback is actually allowed.
-            Promise.resolve(player.setCurrentTime(0)).then(function () {
-              rewound = true; begin();
-            },begin);
-          } else begin();
-        }
-        function releaseVideo() {
-          if (waitForLoader && !loaderDone) return;
-          released = true;
-          root.setAttribute('data-vimeo-waiting-for-loader','false');
-          document.removeEventListener('kitown:loading-complete',releaseVideo);
-          startPlayback();
-        }
-        if (!released) document.addEventListener('kitown:loading-complete',releaseVideo);
+        function resume() { if (autoAllowed() || (manual && !document.hidden)) command('play'); }
+        function suspend() { command('pause'); }
         play.addEventListener('click', function () {
           manual = true;
           root.setAttribute('data-vimeo-paused-by-user','false');
-          startPlayback();
+          // Do not gate a user gesture behind ready(), pause() or seek promises.
+          resume();
         });
         pause.addEventListener('click', function () {
           manual = false;
           root.setAttribute('data-vimeo-paused-by-user','true');
           suspend();
         });
-        function visibility() { if (document.hidden) suspend(); else startPlayback(); }
+        function visibility() { if (document.hidden) suspend(); else resume(); }
         document.addEventListener('visibilitychange',visibility);
         reduce.addEventListener('change', function () {
-          if (reduce.matches) { manual = false; suspend(); } else startPlayback();
+          if (reduce.matches) { manual = false; suspend(); } else resume();
         });
         window.addEventListener('pagehide',suspend);
-        window.addEventListener('pageshow',function (event) { if (event.persisted) startPlayback(); });
+        window.addEventListener('pageshow',function (event) { if (event.persisted) resume(); });
         cleanups.push(function () {
-          document.removeEventListener('kitown:loading-complete',releaseVideo);
           document.removeEventListener('visibilitychange',visibility);
           window.removeEventListener('pagehide',suspend);
         });
@@ -993,24 +985,29 @@
         vimeoSDK().then(function (Vimeo) {
           if (!root.isConnected) return;
           player = new Vimeo.Player(iframe);
+          function allowed() { return autoAllowed() || (manual && !document.hidden); }
+          function showVideo() {
+            if (!allowed()) { suspend(); controls(false); return; }
+            poster.classList.add('is--hidden'); controls(true);
+          }
           player.on('play', function () {
             if (!allowed()) { suspend(); poster.classList.remove('is--hidden'); controls(false); return; }
-            started = true;
             root.setAttribute('data-vimeo-activated', 'true'); root.setAttribute('data-vimeo-loaded', 'true');
             controls(true);
           });
-          player.on('playing', function () {
-            if (!allowed()) { suspend(); poster.classList.remove('is--hidden'); controls(false); return; }
-            poster.classList.add('is--hidden'); controls(true);
-          });
+          player.on('playing', showVideo);
+          // The SDK can arrive after native autoplay has begun. timeupdate also
+          // exposes the video without depending on an already-missed play event.
+          player.on('timeupdate', function (event) { if (event && event.seconds > 0) showVideo(); });
           player.on('pause', function () { controls(false); }); player.on('error', failed);
           player.ready().then(function () {
             root.setAttribute('data-vimeo-loaded', 'true');
-            return player.pause();
-          }).then(function () {
-            ready = true;
-            controls(false);
-            if (!waitForLoader || loaderDone) releaseVideo();
+            return player.getPaused();
+          }).then(function (paused) {
+            if (!root.isConnected) return;
+            if (paused) { controls(false); resume(); }
+            else if (allowed()) controls(true);
+            else suspend();
           }).catch(failed);
         }).catch(failed);
       });
