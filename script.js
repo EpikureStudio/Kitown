@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.3. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.4. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.3';
+    var VERSION = '1.3.4';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -355,7 +355,7 @@
       if (!loaderAllowed || !root || !media || editing() || reduce.matches ||
           typeof media.animate !== 'function' || window.scrollY > 1) { finishLoader(); return; }
       var hero = document.querySelector('.hero--parent');
-      var poster = hero && hero.querySelector('.vimeo-bg__placeholder');
+      var poster = hero && (hero.querySelector('.vimeo-bg__placeholder') || hero.querySelector('img.image--absolute100') || hero.querySelector('img'));
       var parts = Array.from(root.querySelectorAll('[data-loading-part]'));
       var state = {root:root,media:media,progress:root.querySelector('[data-animation="loading-progress"]'),
         animations:[],inerted:[],cleanups:[],overflow:document.body.style.overflow,
@@ -369,20 +369,37 @@
           state.inerted.push([sibling,sibling.inert]); sibling.inert = true;
         }
       });
-      var width = window.innerWidth, remSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-      var bounds = hero ? hero.getBoundingClientRect() : {top:0,left:0,width:window.innerWidth,height:window.innerHeight};
-      if (!bounds.width || !bounds.height) { finishLoader(); return; }
-      ['top','left','width','height'].forEach(function (key) { media.style[key] = bounds[key] / remSize + 'rem'; });
-      media.style.right = 'auto'; media.style.bottom = 'auto';
-      var radius = hero ? parseFloat(getComputedStyle(hero).borderTopLeftRadius) / remSize : 0;
-      if (!Number.isFinite(radius)) radius = 0;
+      var width = window.innerWidth, radius = 0, centered = '', below = '';
+      var scale = Math.max(0.1,Math.min(0.6,config.loaderScale));
+      function alignMedia() {
+        var remSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+        var frame = root.getBoundingClientRect();
+        var frameWidth = frame.width || window.innerWidth, frameHeight = frame.height || window.innerHeight;
+        var bounds = hero ? hero.getBoundingClientRect() : {top:frame.top,left:frame.left,width:frameWidth,height:frameHeight};
+        if (!bounds.width || !bounds.height) return false;
+        // Small media is centred in the loading screen, independently of the
+        // hero's padding or preceding text. The final rectangle stays native.
+        media.style.top = (bounds.top - frame.top) / remSize + 'rem';
+        media.style.left = (bounds.left - frame.left) / remSize + 'rem';
+        media.style.width = bounds.width / remSize + 'rem';
+        media.style.height = bounds.height / remSize + 'rem';
+        media.style.right = 'auto'; media.style.bottom = 'auto';
+        media.style.transformOrigin = '50% 50%';
+        var x = (frame.left + frameWidth / 2 - bounds.left - bounds.width / 2) / remSize;
+        var y = (frame.top + frameHeight / 2 - bounds.top - bounds.height / 2) / remSize;
+        centered = 'translate(' + x + 'rem,' + y + 'rem) scale(' + scale + ')';
+        below = 'translate(' + x + 'rem,calc(110vh + ' + y + 'rem)) scale(' + scale + ')';
+        radius = hero ? parseFloat(getComputedStyle(hero).borderTopLeftRadius) / remSize : 0;
+        if (!Number.isFinite(radius)) radius = 0;
+        media.style.transform = below;
+        return true;
+      }
+      if (!alignMedia()) { finishLoader(); return; }
       if (image && poster && (poster.currentSrc || poster.src)) {
         image.removeAttribute('srcset'); image.removeAttribute('sizes');
         image.src = poster.currentSrc || poster.src;
         image.style.objectPosition = getComputedStyle(poster).objectPosition;
       }
-      var scale = Math.max(0.1,Math.min(0.6,config.loaderScale));
-      media.style.transform = 'translateY(110vh) scale(' + scale + ')';
       function onKey(event) {
         if (event.key === 'Escape' || event.key === 'Tab') {
           if (event.key === 'Escape') event.preventDefault();
@@ -430,10 +447,12 @@
       })]).then(function () { clearTimeout(resourceTimer); });
       resources.then(function () {
         if (state.done) return;
-        // Atout: the rounded media rises at small scale, then fills the hero.
+        // Font loading can move About's hero. Re-measure before the first frame.
+        if (!alignMedia()) { finishLoader(); return; }
+        // The rounded media rises into the screen centre, then fills the hero.
         return stage(media,[
-          {transform:'translateY(110vh) scale(' + scale + ')',borderRadius:'4rem'},
-          {transform:'translateY(0rem) scale(' + scale + ')',borderRadius:'4rem'}
+          {transform:below,borderRadius:'4rem'},
+          {transform:centered,borderRadius:'4rem'}
         ],{duration:config.loaderDuration * 1000});
       }).then(function () {
         if (state.done) return;
@@ -441,8 +460,8 @@
           stage(part,[{opacity:1},{opacity:0}],{duration:350});
         });
         return stage(media,[
-          {transform:'translateY(0rem) scale(' + scale + ')',borderRadius:'4rem'},
-          {transform:'translateY(0rem) scale(1)',borderRadius:radius + 'rem'}
+          {transform:centered,borderRadius:'4rem'},
+          {transform:'translate(0rem,0rem) scale(1)',borderRadius:radius + 'rem'}
         ],{duration:config.loaderDuration * 1000,easing:'cubic-bezier(.76,0,.24,1)'});
       }).then(function () {
         if (state.done) return;

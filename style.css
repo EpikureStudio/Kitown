@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.3.3. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.4. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -15,6 +15,15 @@
    [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
      background-color:currentColor; border-color:currentColor; scale:.72;
    }
+   /* CTA cards are shared components. Keep the arrow mask available on every page. */
+   [data-ki-cta-link] { transition:box-shadow .45s ease; }
+   [data-ki-cta-arrow] { transition:background-color .45s ease,color .45s ease; }
+   .cta--arrow-mark,.cta--arrow-copy { display:flex; width:100%; height:100%; align-items:center; justify-content:center; transition:transform var(--ki-button-duration,.545s) cubic-bezier(.625,.05,0,1); }
+   .cta--arrow-copy { position:absolute; inset:0rem; transform:translateX(-120%); }
+   [data-ki-cta-link][data-ki-hover="true"] { box-shadow:inset 0rem 0rem 0rem .0625rem rgba(255,255,255,.25); }
+   [data-ki-cta-link][data-ki-hover="true"] [data-ki-cta-arrow] { background-color:#fff; color:#083a42; }
+   [data-ki-cta-link][data-ki-hover="true"] .cta--arrow-mark { transform:translateX(120%); }
+   [data-ki-cta-link][data-ki-hover="true"] .cta--arrow-copy { transform:translateX(0%); }
    /* Footer links use the reference's arrow reveal rather than a second text roll. */
    [data-ki-footer] [data-ki-button] { transition:color .35s ease; }
    [data-ki-footer] [data-ki-footer-arrow] {
@@ -72,12 +81,17 @@
      }
      [data-ki-button] .button--label-copy { visibility:hidden; }
      [data-ki-footer] [data-ki-footer-arrow] { transform:none; }
+     [data-ki-cta-link],[data-ki-cta-arrow],.cta--arrow-mark,.cta--arrow-copy { transition:none; }
+     [data-ki-cta-link][data-ki-hover] .cta--arrow-mark { transform:none; }
+     [data-ki-cta-link][data-ki-hover] .cta--arrow-copy { display:none; }
    }
    @media print {
      .nav--intro-mask { overflow:visible; }
      .nav--intro-item { transform:none !important; opacity:1 !important; }
      .text--line,[data-ki-reveal],[data-ki-footer-part] { opacity:1 !important; transform:none !important; }
      .button--label-copy { display:none; }
+     .cta--arrow-copy { display:none; }
+     .cta--arrow-mark { transform:none !important; }
      [data-ki-footer-background] { opacity:1 !important; }
      [data-ki-nav] { position:static !important; }
    }
