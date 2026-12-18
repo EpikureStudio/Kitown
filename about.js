@@ -1,9 +1,9 @@
-/* Kitown — About runtime, v1.3.1.
+/* Kitown — About runtime, v1.3.2.
    Team portraits: infinite Swiper loop with arrows + pagination dots.
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.1' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.2' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -423,7 +423,7 @@
   }
 
   window.KitownAbout = {
-    version: '1.3.1',
+    version: '1.3.2',
     config: config,
     refresh: refresh,
     destroy: destroy,
