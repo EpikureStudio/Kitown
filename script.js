@@ -1,4 +1,4 @@
-/* Kitown — common runtime, v1.5.11. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.12. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
@@ -124,11 +124,21 @@
       pending.set(el, play);
       observer.observe(el);
     }
+    function ancestorClips(el) {
+      var node = el && el.parentElement;
+      while (node && node !== document.documentElement) {
+        var style = getComputedStyle(node);
+        var overflow = style.overflow + ' ' + style.overflowX + ' ' + style.overflowY;
+        if (/\b(hidden|clip)\b/.test(overflow)) return true;
+        node = node.parentElement;
+      }
+      return false;
+    }
     function fade(el, delay, opacityOnly) {
       var distance = number(el, 'distance', config.distance, 0, 6);
       var from = {opacity: 0}, to = {opacity: 1};
-      // Existing native transforms are never replaced by a generic reveal.
-      if (!opacityOnly && getComputedStyle(el).transform === 'none') {
+      // Skip translateY when a parent clips — otherwise the rise gets cut mid-fade.
+      if (!opacityOnly && !ancestorClips(el) && getComputedStyle(el).transform === 'none') {
         from.transform = 'translateY(' + distance + 'rem)';
         to.transform = 'translateY(0rem)';
       }
