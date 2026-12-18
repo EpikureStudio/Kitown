@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.41. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.42. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.41';
+    var VERSION = '1.5.42';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1113,7 +1113,8 @@
             if (restoreFocus) trigger.focus({preventScroll: true});
           }
           groups.forEach(function (group) { group.inert = !open; });
-          var duration = number(nav, 'menu-duration', config.menuDuration, 0, 2);
+          // Keep a minimum so Webflow's data-ki-menu-duration="0.65" doesn't feel like a pop.
+          var duration = Math.max(0.85, number(nav, 'menu-duration', config.menuDuration, 0, 2));
 
           function finish() {
             if (generation !== myGeneration) return;
