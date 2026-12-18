@@ -1,4 +1,4 @@
-/* Kitown — About motion, v1.3.3. Load after style.css and native Webflow CSS.
+/* Kitown — About motion, v1.3.4. Load after style.css and native Webflow CSS.
    Layout, typography, spacing and breakpoints stay on native Webflow classes. */
 
 /* Infinite team Swiper — restore authored card widths (Swiper defaults to 100%). */
@@ -178,6 +178,9 @@
   text-shadow:0rem .0625rem .5rem rgba(0,0,0,.35);
 }
 .team--identity > :empty { display:none; }
+.team--linkedin:not([href]),
+.team--linkedin[href=""],
+.team--linkedin[href="#"] { display:none !important; }
 .team--linkedin {
   display:inline-flex;
   width:1.5rem;
