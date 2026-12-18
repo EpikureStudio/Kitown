@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.18. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.19. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -81,10 +81,19 @@
    }
    .text--line-mask.is--roomy:nth-child(1) { margin-top:0; }
    .text--line { transform-origin:0% 100%; line-height:inherit; }
-   [data-animation="counter"],[data-ki-counter] { position:relative; }
-   .counter--source { position:absolute; width:.0625rem; height:.0625rem; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
-   .counter--measure { visibility:hidden; }
-   .counter--visual { position:absolute; inset:0rem; pointer-events:none; }
+   /* Regard-style digit roulette for Key Figures counters. */
+   [data-animation="counter"].is--odometer,
+   [data-ki-counter].is--odometer {
+     display:inline-flex; align-items:center; font-variant-numeric:tabular-nums;
+   }
+   .counter--mask,.counter--static {
+     box-sizing:content-box; display:inline-block; overflow:hidden;
+     vertical-align:top; flex-shrink:0;
+   }
+   .counter--mask { text-align:center; font-variant-numeric:tabular-nums; }
+   .counter--roller {
+     display:block; width:100%; white-space:pre; text-align:center; will-change:transform;
+   }
    /* Keep navbar fixed to match Webflow (.navbar { position:fixed }).
       After 200px scroll: Lightship-style frosted light bar + dark ink. */
    .navbar[data-ki-nav] {
@@ -152,11 +161,6 @@
      .cta--arrow-mark { transform:none !important; }
      [data-ki-footer-background] { opacity:1 !important; }
      [data-ki-nav] { position:static !important; }
-   }
-   
-   @media print {
-     .counter--source { position:static; width:auto; height:auto; overflow:visible; clip-path:none; white-space:inherit; }
-     .counter--measure,.counter--visual { display:none; }
    }
    /* Keep the focus ring visible around a white-on-teal social control. */
    [data-ki-footer] .social--link:focus-visible { outline-color:#083a42; }

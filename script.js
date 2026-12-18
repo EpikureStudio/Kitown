@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.18. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.19. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.11';
+    var VERSION = '1.5.19';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -516,60 +516,138 @@
         return stage(root,[{opacity:1},{opacity:0}],{duration:config.loaderExit * 1000});
       }).then(function () { if (!state.done) finishLoader(); }).catch(function () { abortIntro(); finishLoader(); });
     }
+    function counterLineEm(el) {
+      var style = getComputedStyle(el), lh = style.lineHeight;
+      if (lh === 'normal') return 1.2;
+      var fontSize = parseFloat(style.fontSize), linePx = parseFloat(lh);
+      return (fontSize > 0 && Number.isFinite(linePx)) ? (linePx / fontSize) : 1.2;
+    }
+    function counterDigitWidth(el) {
+      var style = getComputedStyle(el);
+      var probe = document.createElement('span');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:pre;font:' +
+        style.font + ';font-variant-numeric:tabular-nums';
+      el.appendChild(probe);
+      var max = 0, i;
+      for (i = 0; i <= 9; i++) {
+        probe.textContent = String(i);
+        max = Math.max(max, probe.getBoundingClientRect().width);
+      }
+      probe.remove();
+      return Math.max(max, 1);
+    }
+    function playOdometer(el) {
+      var original = (el.textContent || '').trim();
+      if (!original || !/\d/.test(original)) return;
+      var duration = number(el, 'counter-duration', config.counterDuration, 0, 8);
+      if (!duration) return;
+      var delay = number(el, 'counter-delay', 0.08, 0, 3);
+      var digitStagger = 0.04;
+      var step = counterLineEm(el);
+      var digitW = counterDigitWidth(el);
+      var height = el.getBoundingClientRect().height;
+      var gsapApi = window.gsap;
+      el.setAttribute('aria-label', original);
+      el.classList.add('is--odometer');
+      el.textContent = '';
+      if (height > 0) {
+        el.style.height = height + 'px';
+        el.style.overflow = 'hidden';
+      }
+      var rollers = [];
+      var strip = [];
+      var i;
+      for (i = 0; i < 20; i++) strip.push(i % 10);
+      Array.from(original).forEach(function (char) {
+        if (/\d/.test(char)) {
+          var mask = document.createElement('span');
+          mask.className = 'counter--mask';
+          mask.style.height = step + 'em';
+          mask.style.lineHeight = String(step);
+          mask.style.width = digitW + 'px';
+          var roller = document.createElement('span');
+          roller.className = 'counter--roller';
+          roller.style.lineHeight = String(step);
+          roller.textContent = strip.join('\n');
+          mask.appendChild(roller);
+          el.appendChild(mask);
+          var digit = parseInt(char, 10);
+          // One full revolution then land on the target digit (Regard-style roulette).
+          var targetPos = 10 + digit;
+          rollers.push({roller: roller, targetPos: targetPos, step: step});
+          if (gsapApi) gsapApi.set(roller, {y: 0});
+          else roller.style.transform = 'translateY(0)';
+        } else {
+          var staticEl = document.createElement('span');
+          staticEl.className = 'counter--static';
+          staticEl.style.height = step + 'em';
+          staticEl.style.lineHeight = String(step);
+          staticEl.textContent = char;
+          el.appendChild(staticEl);
+        }
+      });
+      var state = {el: el, done: false, tweens: [], animations: []};
+      function finish() {
+        if (state.done) return;
+        state.done = true;
+        state.tweens.forEach(function (tween) { if (tween && tween.kill) tween.kill(); });
+        state.animations.forEach(function (animation) { try { animation.cancel(); } catch (error) {} });
+        el.classList.remove('is--odometer');
+        el.style.removeProperty('height');
+        el.style.removeProperty('overflow');
+        el.textContent = original;
+        el.removeAttribute('aria-label');
+        counterStates.delete(el);
+      }
+      state.finish = finish;
+      counterStates.set(el, state);
+      if (!rollers.length) { finish(); return; }
+      if (gsapApi && typeof gsapApi.timeline === 'function') {
+        var timeline = gsapApi.timeline({
+          delay: delay,
+          onComplete: finish
+        });
+        state.tweens.push(timeline);
+        rollers.forEach(function (item, index) {
+          var fromRight = rollers.length - 1 - index;
+          timeline.to(item.roller, {
+            y: -item.targetPos * item.step + 'em',
+            duration: duration,
+            ease: 'power3.out',
+            force3D: true
+          }, fromRight * digitStagger);
+        });
+        return;
+      }
+      var remaining = rollers.length;
+      rollers.forEach(function (item, index) {
+        var fromRight = rollers.length - 1 - index;
+        var animation = item.roller.animate([
+          {transform: 'translateY(0)'},
+          {transform: 'translateY(' + (-item.targetPos * item.step) + 'em)'}
+        ], {
+          duration: duration * 1000,
+          delay: (delay + fromRight * digitStagger) * 1000,
+          easing: 'cubic-bezier(0.215, 0.61, 0.355, 1)',
+          fill: 'forwards'
+        });
+        state.animations.push(animation);
+        animation.onfinish = function () {
+          remaining--;
+          if (!remaining) finish();
+        };
+      });
+    }
     function initCounters(scope) {
       q(scope, '[data-animation="counter"],[data-ki-counter]').forEach(function (el) {
         if (counters.has(el) || disabled(el)) return;
         counters.add(el);
-        if (reduce.matches || !/\d/.test(el.textContent) || el.querySelector('a,button,input,textarea,select')) return;
+        if (reduce.matches || !/\d/.test(el.textContent || '') ||
+            el.querySelector('a,button,input,textarea,select')) return;
         observe(el, function () {
-          if (reduce.matches || disabled(el)) return;
-          var original = el.textContent;
-          var tokens = Array.from(original.matchAll(/\d+(?:[.,]\d+)?/g)).map(function (match) {
-            var raw = match[0], separator = raw.indexOf(',') >= 0 ? ',' : '.';
-            return {raw:raw, value:Number(raw.replace(',','.')), index:match.index,
-              decimals:(raw.split(separator)[1] || '').length, separator:separator};
-          });
-          if (!tokens.length || tokens.some(function (token) { return !Number.isFinite(token.value); })) return;
-          var duration = number(el, 'counter-duration', config.counterDuration, 0, 8) * 1000;
-          if (!duration) return;
-          var source = document.createElement('span'); source.className = 'counter--source';
-          while (el.firstChild) source.appendChild(el.firstChild);
-          var measure = document.createElement('span'); measure.className = 'counter--measure';
-          measure.textContent = original; measure.setAttribute('aria-hidden','true');
-          var visual = document.createElement('span'); visual.className = 'counter--visual';
-          visual.textContent = original; visual.setAttribute('aria-hidden','true');
-          el.append(source, measure, visual);
-          var start = performance.now() + number(el, 'counter-delay', 0.08, 0, 3) * 1000;
-          var state = {el:el, frame:0, done:false};
-          function finish() {
-            if (state.done) return;
-            state.done = true;
-            if (state.frame) cancelAnimationFrame(state.frame);
-            while (source.firstChild) el.insertBefore(source.firstChild, source);
-            source.remove(); measure.remove(); visual.remove();
-            counterStates.delete(el);
-          }
-          state.finish = finish; counterStates.set(el,state);
-          function render(progress) {
-            var eased = 1 - Math.pow(1 - progress, 3), cursor = 0, result = '';
-            tokens.forEach(function (token) {
-              var value = (token.value * eased).toFixed(token.decimals);
-              if (token.separator === ',') value = value.replace('.',',');
-              if (/^0\d/.test(token.raw) && !token.decimals) value = value.padStart(token.raw.length,'0');
-              result += original.slice(cursor,token.index) + value;
-              cursor = token.index + token.raw.length;
-            });
-            return result + original.slice(cursor);
-          }
-          function step(now) {
-            if (state.done) return;
-            if (reduce.matches || !el.isConnected || disabled(el)) { finish(); return; }
-            var progress = Math.max(0,Math.min(1,(now - start) / duration));
-            if (now >= start) visual.textContent = render(progress);
-            if (progress >= 1) { finish(); return; }
-            state.frame = requestAnimationFrame(step);
-          }
-          state.frame = requestAnimationFrame(step);
+          if (reduce.matches || disabled(el) || !el.isConnected) return;
+          playOdometer(el);
         });
       });
     }
