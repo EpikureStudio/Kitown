@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.7. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.8. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.7';
+    var VERSION = '1.3.8';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;

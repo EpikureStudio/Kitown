@@ -1,24 +1,29 @@
-/* Kitown — common motion, v1.3.7. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.8. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
-   Content remains visible when JavaScript is unavailable. */
-   .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
+   Content remains visible when JavaScript is unavailable.
+   Button hover matches OH Architecture: vertical text roll + filled dot at scale 0.6,
+   with cubic-bezier(0.16, 1, 0.3, 1) over 0.545s. */
+   .button--label-mask {
+     display:inline-block; position:relative; overflow:clip; vertical-align:top; line-height:1;
+   }
    .button--label-inner,.button--label-copy {
-     display:block; line-height:inherit;
-     transition:transform var(--ki-button-duration,.545s) cubic-bezier(.625,.05,0,1);
+     display:block; line-height:1;
+     transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
    }
    .button--label-copy { position:absolute; inset:100% 0rem auto; pointer-events:none; }
    [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-inner,
    [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-copy { transform:translateY(-100%); }
    [data-ki-button] [data-ki-button-icon] {
-     transition:scale var(--ki-button-duration,.545s) cubic-bezier(.625,.05,0,1),background-color .3s ease;
+     transition:scale var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
+       background-color .3s cubic-bezier(.16,1,.3,1);
    }
    [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
-     background-color:currentColor; border-color:currentColor; scale:.72;
+     background-color:currentColor; border-color:currentColor; scale:.6;
    }
    /* CTA cards are shared components. Keep the arrow mask available on every page. */
    [data-ki-cta-link] { transition:box-shadow .45s ease; }
    [data-ki-cta-arrow] { transition:background-color .45s ease,color .45s ease; }
-   .cta--arrow-mark,.cta--arrow-copy { display:flex; width:100%; height:100%; align-items:center; justify-content:center; transition:transform var(--ki-button-duration,.545s) cubic-bezier(.625,.05,0,1); }
+   .cta--arrow-mark,.cta--arrow-copy { display:flex; width:100%; height:100%; align-items:center; justify-content:center; transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1); }
    .cta--arrow-copy { position:absolute; inset:0rem; transform:translateX(-120%); }
    [data-ki-cta-link][data-ki-hover="true"] { box-shadow:inset 0rem 0rem 0rem .0625rem rgba(255,255,255,.25); }
    [data-ki-cta-link][data-ki-hover="true"] [data-ki-cta-arrow] { background-color:#fff; color:#083a42; }
