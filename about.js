@@ -1,6 +1,7 @@
-/* Kitown — About runtime, v1.0.0.
+/* Kitown — About runtime, v1.1.0.
    Uses native Web Animations, as does script.js; no new library or Swiper instance.
-   Editable CMS items stay in place. Only decorative, inaccessible loop copies are added. */
+   Editable CMS items stay in place. Only decorative, inaccessible loop copies are added.
+   Team marquee: infinite RTL autoplay, free drag, pause on hover. */
    (function () {
     'use strict';
     if (window.KitownAbout && typeof window.KitownAbout.refresh === 'function') {
@@ -34,16 +35,56 @@
     }
     function sync(state) {
       if (!state.animation) return;
-      if (state.userPaused || state.hovered || !state.visible || document.hidden) state.animation.pause();
+      if (state.userPaused || state.hovered || state.dragging || !state.visible || document.hidden) state.animation.pause();
       else state.animation.play();
+    }
+    function wrapOffset(offset, loop) {
+      if (!(loop > 0)) return 0;
+      var wrapped = offset % loop;
+      if (wrapped > 0) wrapped -= loop;
+      if (wrapped <= -loop) wrapped += loop;
+      return wrapped;
+    }
+    function currentOffsetPx(state) {
+      if (state.dragging || !state.animation) return state.dragOffset || 0;
+      if (!state.duration || !state.loopPx) return 0;
+      var time = state.animation.currentTime || 0;
+      var phase = (time % state.duration) / state.duration;
+      return -phase * state.loopPx;
+    }
+    function applyOffset(state, offsetPx) {
+      var wrapped = wrapOffset(offsetPx, state.loopPx);
+      state.dragOffset = wrapped;
+      state.track.style.transform = 'translateX(' + (wrapped / rem()).toFixed(6) + 'rem)';
+    }
+    function phaseFromOffset(state) {
+      if (!(state.loopPx > 0)) return 0;
+      var phase = (-state.dragOffset) / state.loopPx;
+      return ((phase % 1) + 1) % 1;
+    }
+    function resumeFromPhase(state) {
+      if (!state.root.isConnected || state.destroyed || !(state.loopPx > 0) || !state.duration) {
+        schedule(state); return;
+      }
+      state.track.style.removeProperty('transform');
+      state.animation = state.track.animate([
+        {transform:'translateX(0rem)'},
+        {transform:'translateX(-'+(state.loopPx/rem()).toFixed(6)+'rem)'}
+      ],{duration:state.duration,easing:'linear',iterations:Infinity});
+      state.animation.currentTime = state.phase * state.duration;
+      sync(state);
     }
     function clearLoop(state) {
       if (state.animation) {
         if (Number.isFinite(state.animation.currentTime) && state.duration) state.phase=(state.animation.currentTime%state.duration)/state.duration;
         state.animation.cancel(); state.animation=null;
       }
+      state.track.style.removeProperty('transform');
+      state.loopPx = 0;
+      state.dragOffset = 0;
       Array.from(state.track.children).forEach(function (el) { if(el.hasAttribute('data-ki-marquee-clone')) el.remove(); });
       state.root.removeAttribute('data-ki-marquee-ready');
+      state.root.removeAttribute('data-ki-marquee-dragging');
     }
     function copy(item) {
       var clone=item.cloneNode(true);
@@ -77,6 +118,7 @@
       var sets=Math.max(1,Math.ceil(view/length));
       for(var i=0;i<sets;i++) items.forEach(function (item) { state.track.appendChild(copy(item)); });
       if(state.phase===null) state.phase=Math.max(0,(length-gap-view)/2)/length;
+      state.loopPx=length;
       state.duration=duration();
       state.animation=state.track.animate([
         {transform:'translateX(0rem)'},
@@ -106,6 +148,7 @@
       var control=toggle && toggle.querySelector('button,a,[data-ki-button]');
       var bounds=root.getBoundingClientRect();
       var state={root:root,track:track,toggle:toggle,control:control,animation:null,duration:0,phase:null,
+        loopPx:0,dragOffset:0,dragging:false,dragStartX:0,dragBase:0,dragMoved:false,pointerId:null,
         hovered:root.matches(':hover'),userPaused:false,visible:bounds.bottom>0 && bounds.top<window.innerHeight,
         imagesReady:false,printing:false,destroyed:false,frame:0,cleanups:[]};
       states.set(root,state);
@@ -118,6 +161,52 @@
       }
       listen(state,root,'pointerenter',function (event) { if(event.pointerType!=='touch') { state.hovered=true;sync(state); } });
       listen(state,root,'pointerleave',function () { state.hovered=false;sync(state); });
+      listen(state,root,'pointerdown',function (event) {
+        if (!state.root.hasAttribute('data-ki-marquee-ready')) return;
+        if (event.pointerType === 'mouse' && event.button !== 0) return;
+        if (event.target.closest('a,button,input,select,textarea,[data-ki-team-toggle]')) return;
+        state.dragging = true;
+        state.dragMoved = false;
+        state.pointerId = event.pointerId;
+        state.dragStartX = event.clientX;
+        state.dragBase = currentOffsetPx(state);
+        if (state.animation) {
+          if (Number.isFinite(state.animation.currentTime) && state.duration) {
+            state.phase = (state.animation.currentTime % state.duration) / state.duration;
+          }
+          state.animation.cancel();
+          state.animation = null;
+        }
+        applyOffset(state, state.dragBase);
+        state.root.setAttribute('data-ki-marquee-dragging', 'true');
+        try { state.root.setPointerCapture(event.pointerId); } catch (_) {}
+      });
+      listen(state,root,'pointermove',function (event) {
+        if (!state.dragging || state.pointerId !== event.pointerId) return;
+        var delta = event.clientX - state.dragStartX;
+        if (Math.abs(delta) > 4) state.dragMoved = true;
+        applyOffset(state, state.dragBase + delta);
+        if (state.dragMoved) event.preventDefault();
+      }, {passive: false});
+      function endDrag(event) {
+        if (!state.dragging) return;
+        if (event && state.pointerId != null && event.pointerId !== state.pointerId) return;
+        state.dragging = false;
+        state.pointerId = null;
+        state.root.removeAttribute('data-ki-marquee-dragging');
+        try { if (event) state.root.releasePointerCapture(event.pointerId); } catch (_) {}
+        state.phase = phaseFromOffset(state);
+        state.track.style.removeProperty('transform');
+        resumeFromPhase(state);
+      }
+      listen(state,root,'pointerup',endDrag);
+      listen(state,root,'pointercancel',endDrag);
+      listen(state,root,'click',function (event) {
+        if (!state.dragMoved) return;
+        event.preventDefault();
+        event.stopPropagation();
+        state.dragMoved = false;
+      }, true);
       listen(state,root,'focusin',function (event) {
         // Restore the original CMS row for keyboard navigation. Focus never lands on loop copies.
         clearLoop(state); root.setAttribute('data-ki-marquee-mode','manual');
@@ -179,11 +268,10 @@
         state.cleanups.forEach(function (cleanup) { cleanup(); });
       });states.clear();
     }
-    window.KitownAbout={version:'1.0.0',config:config,refresh:refresh,destroy:destroy,
+    window.KitownAbout={version:'1.1.0',config:config,refresh:refresh,destroy:destroy,
       get marqueeCount(){return states.size;},get errors(){return errors.slice();}};
     function start(){if(started) return;started=true;refresh();}
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});else start();
     window.addEventListener('pagehide',destroy);
     window.addEventListener('pageshow',function (event) { if(event.persisted) refresh(); });
   })();
-  
