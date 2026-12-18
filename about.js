@@ -1,9 +1,9 @@
-/* Kitown — About runtime, v1.3.0.
+/* Kitown — About runtime, v1.3.1.
    Team portraits: infinite Swiper loop with arrows + pagination dots.
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.0' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.1' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -77,52 +77,50 @@
     });
   }
 
+  function makeArrow(dir) {
+    var button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'team--arrow';
+    button.setAttribute(dir === 'prev' ? 'data-ki-team-prev' : 'data-ki-team-next', '');
+    button.setAttribute('aria-label', dir === 'prev' ? 'Previous team member' : 'Next team member');
+    button.textContent = dir === 'prev' ? '←' : '→';
+    return button;
+  }
+
   function ensureControls(state) {
     var existing = state.section && state.section.querySelector('[data-ki-team-controls]');
-    if (existing) {
-      state.controls = existing;
-    } else {
-      var controls = document.createElement('div');
+    var controls = existing;
+    if (!controls) {
+      controls = document.createElement('div');
       controls.className = 'team--controls';
       controls.setAttribute('data-ki-team-controls', '');
+      state.root.insertAdjacentElement('afterend', controls);
+    }
+    state.controls = controls;
 
-      var arrows = document.createElement('div');
-      arrows.className = 'team--arrows';
-      arrows.setAttribute('data-ki-team-arrows', '');
-
-      var prev = document.createElement('button');
-      prev.type = 'button';
-      prev.className = 'team--arrow';
-      prev.setAttribute('data-ki-team-prev', '');
-      prev.setAttribute('aria-label', 'Previous team member');
-      prev.textContent = '←';
-
-      var next = document.createElement('button');
-      next.type = 'button';
-      next.className = 'team--arrow';
-      next.setAttribute('data-ki-team-next', '');
-      next.setAttribute('aria-label', 'Next team member');
-      next.textContent = '→';
-
-      arrows.append(prev, next);
-
-      var pagination = document.createElement('div');
+    // Normalize to centered layout: prev · dots · next (no arrows wrapper).
+    var prev = controls.querySelector('[data-ki-team-prev]') || makeArrow('prev');
+    var next = controls.querySelector('[data-ki-team-next]') || makeArrow('next');
+    var pagination = controls.querySelector('[data-ki-team-pagination]');
+    if (!pagination) {
+      pagination = document.createElement('div');
       pagination.className = 'pagination--wrapper is--team';
       pagination.setAttribute('data-ki-team-pagination', '');
       pagination.setAttribute('aria-label', 'Choose a team member');
-
-      controls.append(arrows, pagination);
-      state.root.insertAdjacentElement('afterend', controls);
-      state.controls = controls;
     }
+    [prev, next, pagination].forEach(function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    var legacyArrows = controls.querySelector('[data-ki-team-arrows]');
+    if (legacyArrows) legacyArrows.remove();
+    controls.append(prev, pagination, next);
 
     var toolbarArrows = state.section && state.section.querySelector('.team--toolbar [data-ki-team-arrows]');
     if (toolbarArrows) toolbarArrows.remove();
 
-    state.arrows = state.controls.querySelector('[data-ki-team-arrows]');
-    state.pagination = state.controls.querySelector('[data-ki-team-pagination]');
-    state.prev = state.controls.querySelector('[data-ki-team-prev]');
-    state.next = state.controls.querySelector('[data-ki-team-next]');
+    state.pagination = pagination;
+    state.prev = prev;
+    state.next = next;
     enhanceArrow(state.prev);
     enhanceArrow(state.next);
   }
@@ -425,7 +423,7 @@
   }
 
   window.KitownAbout = {
-    version: '1.3.0',
+    version: '1.3.1',
     config: config,
     refresh: refresh,
     destroy: destroy,
