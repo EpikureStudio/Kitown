@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.45. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.46. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.45';
+    var VERSION = '1.5.46';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1034,7 +1034,9 @@
           if (srcset) logo.setAttribute('srcset', srcset);
         }
         function paintNavInk(scrolled) {
-          var ink = scrolled ? '#083a42' : (window.getComputedStyle(nav).color || 'currentColor');
+          var ink = visible
+            ? '#fff'
+            : (scrolled ? '#083a42' : (window.getComputedStyle(nav).color || 'currentColor'));
           nav.querySelectorAll('.nav--menu--left [data-ki-button-icon]').forEach(function (icon) {
             icon.style.setProperty('--ki-indicator-ink', ink);
             icon.style.borderColor = ink;
@@ -1119,7 +1121,9 @@
           function finish() {
             if (generation !== myGeneration) return;
             visible = open; paint();
-            paintLogo(nav.classList.contains('is--scrolled'));
+            var scrolledNow = nav.classList.contains('is--scrolled');
+            paintLogo(scrolledNow);
+            paintNavInk(scrolledNow);
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
             armShell(open);
             applyClipBottom(open ? 0 : 100);
@@ -1133,14 +1137,18 @@
 
           if (instant || reduce.matches || !mobile.matches || !duration) {
             paint();
-            paintLogo(nav.classList.contains('is--scrolled'));
+            var scrolledInstant = nav.classList.contains('is--scrolled');
+            paintLogo(scrolledInstant);
+            paintNavInk(scrolledInstant);
             finish();
             return;
           }
 
           if (!gsapApi || typeof gsapApi.timeline !== 'function') {
             paint();
-            paintLogo(nav.classList.contains('is--scrolled'));
+            var scrolledFallback = nav.classList.contains('is--scrolled');
+            paintLogo(scrolledFallback);
+            paintNavInk(scrolledFallback);
             finish();
             return;
           }
@@ -1150,7 +1158,9 @@
             armShell(true);
             applyClipBottom(100);
             paint();
-            paintLogo(nav.classList.contains('is--scrolled'));
+            var scrolledOpen = nav.classList.contains('is--scrolled');
+            paintLogo(scrolledOpen);
+            paintNavInk(scrolledOpen);
             void menu.offsetHeight;
             menuTimeline = gsapApi.timeline({onComplete: finish});
             menuTimeline.to(clipProxy, {
@@ -1172,7 +1182,9 @@
             armShell(true);
             applyClipBottom(clipProxy.bottom > 0 ? clipProxy.bottom : 0);
             paint();
-            paintLogo(nav.classList.contains('is--scrolled'));
+            var scrolledClose = nav.classList.contains('is--scrolled');
+            paintLogo(scrolledClose);
+            paintNavInk(scrolledClose);
             menuTimeline = gsapApi.timeline({onComplete: finish});
             if (staggerTargets.length) {
               menuTimeline.to(staggerTargets, {

@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.45. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.46. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -125,6 +125,18 @@
    }
    .navbar[data-ki-nav].is--scrolled .menu--trigger {
      color:#083a42;
+   }
+   /* Open menu sits on teal — force white ink even when scrolled. */
+   .navbar[data-ki-nav].is--menu-visible,
+   .navbar[data-ki-nav][data-ki-menu-state="opening"],
+   .navbar[data-ki-nav][data-ki-menu-state="open"],
+   .navbar[data-ki-nav][data-ki-menu-state="closing"] {
+     color:#fff;
+   }
+   .navbar[data-ki-nav].is--menu-visible .menu--trigger,
+   .navbar[data-ki-nav].is--scrolled.is--menu-visible .menu--trigger,
+   .navbar[data-ki-nav].is--scrolled.is--menu-visible .nav--menu {
+     color:#fff;
    }
    /* Navbar link roll: lh 1.5 so labels aren’t clipped. */
    .navbar[data-ki-nav] .button--text,
