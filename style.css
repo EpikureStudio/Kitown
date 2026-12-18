@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.3.4. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.5. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -112,6 +112,14 @@
    html[data-intro-state="pending"] [data-animation="load"] { visibility:hidden; }
    html[data-loading-state] .loading--screen { display:flex; }
    html[data-loading-state="pending"] .loading--media-wrapper { visibility:hidden; }
+   /* Vimeo controls stay hidden through the complete loading and exit sequence.
+      The player keeps control of their visibility once the loader is finished. */
+   html[data-loading-state] [data-vimeo-control="play"],
+   html[data-loading-state] [data-vimeo-control="pause"] {
+     visibility:hidden !important;
+     opacity:0 !important;
+     pointer-events:none !important;
+   }
    html[data-loading-state] { cursor:progress; }
    [data-menu-line] { vector-effect:non-scaling-stroke; }
    @media (prefers-reduced-motion:reduce) {
