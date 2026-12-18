@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.38. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.39. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.38';
+    var VERSION = '1.5.39';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1049,19 +1049,20 @@
           paintNavInk(scrolled);
         }
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
+        // OH: panel stays 100dvh (Webflow), reveal via clip-path.
+        var clipClosed = 'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)';
+        var clipOpen = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
         function killMenuTimeline() {
           if (menuTimeline && typeof menuTimeline.kill === 'function') menuTimeline.kill();
           menuTimeline = null;
         }
-        function menuFullHeight() {
-          return Math.round(window.visualViewport && window.visualViewport.height
-            ? window.visualViewport.height
-            : window.innerHeight) + 'px';
+        function applyClip(path) {
+          menu.style.webkitClipPath = path;
+          menu.style.clipPath = path;
         }
-        function resetMenuInline() {
-          menu.style.height = '';
-          menu.style.overflow = '';
-          menu.style.minHeight = '';
+        function clearClip() {
+          menu.style.webkitClipPath = '';
+          menu.style.clipPath = '';
         }
         function hideStagger(gsapApi) {
           if (gsapApi) gsapApi.set(staggerTargets, {opacity: 0, y: 36});
@@ -1100,13 +1101,16 @@
             visible = open; paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
-            resetMenuInline();
+            // Keep full clip while open so close can interpolate; clear when closed.
+            if (open) applyClip(clipOpen);
+            else clearClip();
             if (open) clearStagger(gsapApi); else hideStagger(gsapApi);
             if (!open) groups.forEach(function (group) { group.inert = !mobile.matches; });
             menuTimeline = null;
           }
 
           if (instant || reduce.matches || !mobile.matches || !duration) {
+            if (open) applyClip(clipOpen); else clearClip();
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             finish();
@@ -1114,6 +1118,7 @@
           }
 
           if (!gsapApi || typeof gsapApi.timeline !== 'function') {
+            if (open) applyClip(clipOpen); else clearClip();
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             finish();
@@ -1121,17 +1126,19 @@
           }
 
           if (open) {
-            // Pin height 0 before Webflow .is--open applies 100dvh, then grow.
+            // Clip shut first, then show Webflow .is--open panel, then reveal.
             hideStagger(gsapApi);
-            menu.style.minHeight = '0px';
-            menu.style.overflow = 'hidden';
-            menu.style.height = '0px';
+            applyClip(clipClosed);
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             void menu.offsetHeight;
             menuTimeline = gsapApi.timeline({onComplete: finish});
-            menuTimeline.fromTo(menu, {height: 0}, {
-              height: menuFullHeight(),
+            menuTimeline.fromTo(menu, {
+              clipPath: clipClosed,
+              webkitClipPath: clipClosed
+            }, {
+              clipPath: clipOpen,
+              webkitClipPath: clipOpen,
               duration: duration,
               ease: 'power3.inOut'
             }, 0);
@@ -1145,10 +1152,7 @@
               }, duration * 0.42);
             }
           } else {
-            var fromHeight = menu.getBoundingClientRect().height || window.innerHeight;
-            menu.style.minHeight = '0px';
-            menu.style.overflow = 'hidden';
-            menu.style.height = fromHeight + 'px';
+            applyClip(clipOpen);
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             menuTimeline = gsapApi.timeline({onComplete: finish});
@@ -1162,7 +1166,8 @@
               }, 0);
             }
             menuTimeline.to(menu, {
-              height: 0,
+              clipPath: clipClosed,
+              webkitClipPath: clipClosed,
               duration: duration * 0.72,
               ease: 'power3.inOut'
             }, staggerTargets.length ? duration * 0.1 : 0);
@@ -1175,12 +1180,12 @@
         function syncMobileShell() {
           if (!mobile.matches) {
             killMenuTimeline();
-            resetMenuInline();
+            clearClip();
             clearStagger(window.gsap);
             return;
           }
           if (!open) {
-            resetMenuInline();
+            clearClip();
             hideStagger(window.gsap);
           }
         }
