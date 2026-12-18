@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.13. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.14. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.13';
+    var VERSION = '1.3.14';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -612,9 +612,17 @@
           button.setAttribute('data-ki-button-motion', 'gsap');
           gsap.set([labelInner, labelCopy], { yPercent: 0 });
         }
+        var iconBorderColor = '';
         if (useGsapIcon) {
           button.setAttribute('data-ki-icon-motion', 'gsap');
-          gsap.set(icon, { transformOrigin: '50% 50%', scale: 1, backgroundColor: 'rgba(0,0,0,0)' });
+          // Pin the authored border color — hover only fills + scales, never retints the stroke.
+          iconBorderColor = window.getComputedStyle(icon).borderColor || window.getComputedStyle(button).color;
+          gsap.set(icon, {
+            transformOrigin: '50% 50%',
+            scale: 1,
+            backgroundColor: 'rgba(0,0,0,0)',
+            borderColor: iconBorderColor
+          });
         }
         function animateHover(on) {
           if (reduce.matches || on === hoverOn) return;
@@ -626,9 +634,15 @@
           }
           if (useGsapIcon) {
             var fill = window.getComputedStyle(button).color || 'currentColor';
-            tl.to(icon, { scale: on ? 0.6 : 1, duration: duration, ease: textEase }, 0);
+            tl.to(icon, {
+              scale: on ? 0.6 : 1,
+              borderColor: iconBorderColor,
+              duration: duration,
+              ease: textEase
+            }, 0);
             tl.to(icon, {
               backgroundColor: on ? fill : 'rgba(0,0,0,0)',
+              borderColor: iconBorderColor,
               duration: Math.min(0.3, duration),
               ease: textEase
             }, 0);
@@ -663,7 +677,7 @@
             }
             if (useGsapIcon) {
               gsap.killTweensOf(icon);
-              gsap.set(icon, { scale: 1, backgroundColor: 'rgba(0,0,0,0)' });
+              gsap.set(icon, { scale: 1, backgroundColor: 'rgba(0,0,0,0)', borderColor: iconBorderColor });
             }
             hoverOn = false;
           }
