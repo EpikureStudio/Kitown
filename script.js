@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.8. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.9. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.8';
+    var VERSION = '1.3.9';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -598,14 +598,17 @@
           arrow.append(mark,arrowCopy);
         }
         button.style.setProperty('--ki-button-duration', number(button, 'duration', config.buttonDuration, 0, 3) + 's');
+        // Pointer hover is CSS :hover (avoids attribute flicker on the dot).
+        // data-ki-hover stays for keyboard focus-visible only.
         function paint() {
           var keyboardFocus = false;
           try { keyboardFocus = button.matches(':focus-visible'); } catch (_) { /* older browser */ }
-          button.setAttribute('data-ki-hover', String(
-            ((hover.matches && button.matches(':hover')) || keyboardFocus)));
+          if (keyboardFocus) button.setAttribute('data-ki-hover', 'true');
+          else button.removeAttribute('data-ki-hover');
         }
-        ['pointerenter','pointerleave','focus','blur'].forEach(function (event) { button.addEventListener(event, paint); });
+        ['focus','blur','keyup','keydown'].forEach(function (event) { button.addEventListener(event, paint); });
         reduce.addEventListener('change', paint);
+        paint();
       });
     }
     function initFooters(scope) {
