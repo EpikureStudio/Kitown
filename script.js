@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.3. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.7. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.3';
+    var VERSION = '1.5.7';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -635,9 +635,11 @@
       state.media = parallaxMedia(state.root).filter(function (el) { return el.isConnected; });
       if (!state.media.length) return;
       var distance = parallaxAttr(state.root, 'data-parallax-distance', config.parallaxDistance);
-      // Cap travel to half the 110% overscan so short frames never tear;
-      // full-bleed heroes still reach the OH ±200px when tall enough.
-      var overscan = Math.max(8, bounds.height * 0.05);
+      // Cap travel to half the 120% overscan (top:-10%) so frames never tear.
+      // Optional data-parallax-overscan (0–0.25) raises the fraction for stronger panels.
+      var overscanFrac = parallaxAttr(state.root, 'data-parallax-overscan', 0.1);
+      overscanFrac = Math.max(0.04, Math.min(0.25, overscanFrac));
+      var overscan = Math.max(8, bounds.height * overscanFrac);
       state.range = Math.max(0, Math.min(600, distance, overscan));
       if (!state.range) return;
       state.root.setAttribute('data-ki-parallax-ready', 'true');
