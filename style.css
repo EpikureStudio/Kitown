@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.14. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.15. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -73,11 +73,11 @@
    }
    [data-ki-footer-ready="true"] [data-ki-footer-background] { opacity:0; }
    /* Real SplitText lines. Soft finish keeps masks (overflow:visible) so metrics don't snap.
-      line-height + negative margin give room so glyphs aren't clipped by the mask. */
-   .text--line-mask {
-     overflow:clip;
-     line-height:1.2;
-     margin-top:-0.2em;
+      .is--roomy only when the source element line-height is ≥ 1.2. */
+   .text--line-mask { overflow:clip; }
+   .text--line-mask.is--roomy {
+     line-height:1.5;
+     margin-top:-0.5em;
    }
    .text--line { transform-origin:0% 100%; }
    [data-animation="counter"],[data-ki-counter] { position:relative; }

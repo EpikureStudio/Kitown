@@ -1,4 +1,4 @@
-/* Kitown — common runtime, v1.5.14. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.15. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
@@ -322,8 +322,13 @@
           if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger);
           splitRegistered = true;
         }
+        var style = getComputedStyle(el);
+        var fontSize = parseFloat(style.fontSize);
+        var linePx = parseFloat(style.lineHeight);
+        var lineRatio = (fontSize > 0 && Number.isFinite(linePx)) ? (linePx / fontSize) : 0;
+        var roomyMask = lineRatio >= 1.2 ? 'text--line-mask is--roomy' : 'text--line-mask';
         state.split = Split.create(el,{type:'lines',mask:'lines',linesClass:'text--line',aria:'none',autoSplit:false});
-        (state.split.masks || []).forEach(function (mask) { mask.className = 'text--line-mask'; });
+        (state.split.masks || []).forEach(function (mask) { mask.className = roomyMask; });
         var lines = state.split.lines || [];
         if (!lines.length) { finishText(state, true); return; }
         state.tween = gsap.fromTo(lines,{yPercent:120,rotation:0.001},{
