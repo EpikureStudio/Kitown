@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.3.5. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.6. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable. */
    .button--label-mask { display:inline-block; position:relative; overflow:clip; vertical-align:top; }
@@ -118,6 +118,14 @@
    html[data-loading-state] [data-vimeo-control="pause"] {
      visibility:hidden !important;
      opacity:0 !important;
+     pointer-events:none !important;
+   }
+   /* Home hero: keep the decorative video free of controls during loading,
+      player initialization, buffering and playback. Other players keep controls. */
+   #kitown-hero-video [data-vimeo-control="play"],
+   #kitown-hero-video [data-vimeo-control="pause"] {
+     display:none !important;
+     visibility:hidden !important;
      pointer-events:none !important;
    }
    html[data-loading-state] { cursor:progress; }
