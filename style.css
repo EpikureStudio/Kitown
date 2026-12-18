@@ -1,8 +1,8 @@
-/* Kitown — common motion, v1.3.14. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.15. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
    Button hover (label roll + indicator) is GSAP-only — no CSS transitions/easing.
-   Indicator border color is pinned in JS and never changes on hover. */
+   Indicator stroke is locked via --ki-indicator-ink; GSAP never tweens border-color. */
    .button--label-mask {
      display:inline-block; position:relative; overflow:clip; vertical-align:top; line-height:inherit;
    }
@@ -15,6 +15,10 @@
      transform:scale(1);
      transform-origin:center;
      will-change:transform;
+     border-color:var(--ki-indicator-ink, currentColor);
+   }
+   [data-ki-button][data-ki-icon-motion="gsap"] [data-ki-button-icon] {
+     border-color:var(--ki-indicator-ink, currentColor) !important;
    }
    /* CTA cards are shared components. Keep the arrow mask available on every page. */
    [data-ki-cta-link] { transition:box-shadow .45s ease; }

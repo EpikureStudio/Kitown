@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.14. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.15. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.14';
+    var VERSION = '1.3.15';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -612,16 +612,18 @@
           button.setAttribute('data-ki-button-motion', 'gsap');
           gsap.set([labelInner, labelCopy], { yPercent: 0 });
         }
-        var iconBorderColor = '';
+        var iconInk = '';
         if (useGsapIcon) {
           button.setAttribute('data-ki-icon-motion', 'gsap');
-          // Pin the authored border color — hover only fills + scales, never retints the stroke.
-          iconBorderColor = window.getComputedStyle(icon).borderColor || window.getComputedStyle(button).color;
+          // Lock stroke ink once. GSAP must never tween borderColor — that was retinting the ring.
+          iconInk = window.getComputedStyle(icon).color || window.getComputedStyle(button).color || '#fff';
+          icon.style.setProperty('border-color', iconInk);
+          icon.style.setProperty('color', iconInk);
+          icon.style.setProperty('--ki-indicator-ink', iconInk);
           gsap.set(icon, {
             transformOrigin: '50% 50%',
             scale: 1,
-            backgroundColor: 'rgba(0,0,0,0)',
-            borderColor: iconBorderColor
+            backgroundColor: 'rgba(0,0,0,0)'
           });
         }
         function animateHover(on) {
@@ -633,16 +635,10 @@
             tl.to([labelInner, labelCopy], { yPercent: on ? -100 : 0, duration: duration, ease: textEase }, 0);
           }
           if (useGsapIcon) {
-            var fill = window.getComputedStyle(button).color || 'currentColor';
+            // Same ink for fill as the pinned border — only scale + fill animate.
+            tl.to(icon, { scale: on ? 0.6 : 1, duration: duration, ease: textEase }, 0);
             tl.to(icon, {
-              scale: on ? 0.6 : 1,
-              borderColor: iconBorderColor,
-              duration: duration,
-              ease: textEase
-            }, 0);
-            tl.to(icon, {
-              backgroundColor: on ? fill : 'rgba(0,0,0,0)',
-              borderColor: iconBorderColor,
+              backgroundColor: on ? iconInk : 'rgba(0,0,0,0)',
               duration: Math.min(0.3, duration),
               ease: textEase
             }, 0);
@@ -677,7 +673,8 @@
             }
             if (useGsapIcon) {
               gsap.killTweensOf(icon);
-              gsap.set(icon, { scale: 1, backgroundColor: 'rgba(0,0,0,0)', borderColor: iconBorderColor });
+              gsap.set(icon, { scale: 1, backgroundColor: 'rgba(0,0,0,0)' });
+              icon.style.setProperty('border-color', iconInk);
             }
             hoverOn = false;
           }
