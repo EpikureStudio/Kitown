@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.21. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.22. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -129,6 +129,7 @@
    [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
    [data-ki-nav] .menu--to-open,[data-ki-nav] .menu--to-close { pointer-events:none; }
    [data-ki-nav] .nav--menu { overscroll-behavior:contain; }
+   [data-ki-nav] .menu--label { display:none; }
    /* Left nav: inactive dimmed, current page full opacity (beats Webflow variant opacity). */
    html body [data-ki-nav] .nav--menu--left a.button { opacity:.5; }
    html body [data-ki-nav] .nav--menu--left a.button[aria-current="page"],
@@ -137,6 +138,92 @@
    .nav--intro-mask { overflow:clip; }
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right { pointer-events:none; }
+
+   /* OH Architecture mobile menu — MENU/Close text, full-viewport wipe, large stacked links. */
+   @media screen and (max-width:61.9375rem) {
+     .navbar[data-ki-nav] .menu--trigger {
+       width:auto; min-width:auto; height:auto;
+       padding:.5rem .75rem;
+       border-radius:999px;
+       font-size:.75rem; font-weight:600; letter-spacing:0; line-height:1em;
+       text-transform:uppercase;
+     }
+     .navbar[data-ki-nav] .menu--to-open,
+     .navbar[data-ki-nav] .menu--to-close { display:none !important; }
+     .navbar[data-ki-nav] .menu--label {
+       display:block; pointer-events:none;
+       font:inherit; text-transform:uppercase; line-height:1em;
+     }
+     .navbar[data-ki-nav].is--scrolled:not([data-menu-open="true"]) .menu--trigger {
+       background-color:#f2f0eb; color:#083a42;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
+       background-color:transparent; color:#fff;
+     }
+     .navbar[data-ki-nav] .navbar--bg {
+       background-color:#080807;
+       clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
+     }
+     .navbar[data-ki-nav] .navbar--bg.is--open {
+       display:block;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
+       position:fixed; inset:0; z-index:2;
+       display:flex; flex-flow:column; justify-content:center; align-items:flex-start;
+       width:100%; height:100dvh; max-width:none;
+       padding:5.5rem var(--_sizes---page-padding,1.25rem) 2rem;
+       grid-template-columns:none; grid-template-rows:none;
+       color:#fff;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--brand,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--brand {
+       position:fixed; z-index:3;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left,
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
+       display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
+       width:100%; gap:.25rem;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
+       margin-top:.25rem;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .button--wrapper,
+     .navbar[data-ki-nav][data-menu-open="true"] .button--wrapper {
+       width:100%;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .button,
+     .navbar[data-ki-nav] .nav--menu.is--open .btn,
+     .navbar[data-ki-nav][data-menu-open="true"] .button,
+     .navbar[data-ki-nav][data-menu-open="true"] .btn {
+       display:flex; align-items:center; justify-content:flex-start;
+       width:auto; max-width:100%;
+       color:#fff; opacity:1 !important;
+       font-size:clamp(2rem,9vw,3.5rem); font-weight:500; line-height:1em;
+       text-transform:uppercase; letter-spacing:0;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .button--text,
+     .navbar[data-ki-nav] .nav--menu.is--open .btn_text,
+     .navbar[data-ki-nav][data-menu-open="true"] .button--text,
+     .navbar[data-ki-nav][data-menu-open="true"] .btn_text {
+       font-size:inherit; font-weight:inherit; line-height:inherit; text-transform:inherit;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .button--indicator,
+     .navbar[data-ki-nav] .nav--menu.is--open .button--arrow,
+     .navbar[data-ki-nav] .nav--menu.is--open .btn_circle,
+     .navbar[data-ki-nav][data-menu-open="true"] .button--indicator,
+     .navbar[data-ki-nav][data-menu-open="true"] .button--arrow,
+     .navbar[data-ki-nav][data-menu-open="true"] .btn_circle {
+       display:none !important;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"].is--scrolled {
+       background-color:transparent; box-shadow:none;
+       -webkit-backdrop-filter:none; backdrop-filter:none;
+     }
+   }
    /* Keyboard states also work without hover or motion. */
    [data-ki-button]:focus-visible,.social--link:focus-visible,[data-ki-menu-toggle]:focus-visible {
      outline:.125rem solid currentColor; outline-offset:.25rem;

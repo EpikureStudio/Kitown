@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.21. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.22. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.21';
+    var VERSION = '1.5.22';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -953,8 +953,20 @@
         var brand = nav.querySelector('.nav--brand'), pinned = [];
         var panel = nav.querySelector('.navbar--bg');
         var groups = Array.from(nav.querySelectorAll('.nav--menu--left,.nav--menu--right'));
+        var menuItems = Array.from(nav.querySelectorAll('.nav--menu--left .button--wrapper,.nav--menu--right .btn,.nav--menu--right .button--wrapper'));
         var lineTop = trigger.querySelector('[data-menu-line="top"]');
         var lineBottom = trigger.querySelector('[data-menu-line="bottom"]');
+        var menuLabel = trigger.querySelector('[data-ki-menu-label]');
+        if (!menuLabel) {
+          menuLabel = document.createElement('span');
+          menuLabel.className = 'menu--label';
+          menuLabel.setAttribute('data-ki-menu-label', '');
+          menuLabel.setAttribute('aria-hidden', 'true');
+          menuLabel.textContent = 'Menu';
+          trigger.appendChild(menuLabel);
+        }
+        var clipClosed = 'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)';
+        var clipOpen = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
         var iconProgress = 0, iconFrame = 0;
         function drawIcon(progress) {
           iconProgress = progress;
@@ -969,11 +981,12 @@
           draw(lineBottom,[1.5,14.5,11.5,14.5],[5,19,19,5]);
         }
         function setIcon(value,instant) {
+          if (menuLabel) menuLabel.textContent = value ? 'Close' : 'Menu';
           if (iconFrame) { cancelAnimationFrame(iconFrame); iconFrame = 0; }
           if (!lineTop || !lineBottom) return;
           var target = value ? 1 : 0, from = iconProgress;
           var duration = config.menuIconDuration * 1000 * Math.abs(target-from);
-          if (instant || reduce.matches || !duration) { drawIcon(target); return; }
+          if (instant || reduce.matches || !duration || mobile.matches) { drawIcon(target); return; }
           var start = performance.now();
           function step(now) {
             var t = Math.min(1,Math.max(0,(now-start)/duration));
@@ -1088,10 +1101,12 @@
           value = Boolean(value && mobile.matches);
           if (value === open && !(instant && visible)) { if (instant) setIcon(value,true); return; }
           var wasVisible = visible, myGeneration = ++generation;
-          var fromClip = panel && wasVisible ? getComputedStyle(panel).clipPath : 'inset(0rem 0rem 100% 0rem)';
-          var starts = groups.map(function (group) {
-            var cs = getComputedStyle(group);
-            return wasVisible ? {opacity: cs.opacity, transform: cs.transform} : {opacity: 0, transform: 'translateY(1.25rem)'};
+          var liveClip = panel && wasVisible ? getComputedStyle(panel).clipPath : clipClosed;
+          var fromClip = (!liveClip || liveClip === 'none') ? (wasVisible ? clipOpen : clipClosed) : liveClip;
+          var staggerTargets = menuItems.length ? menuItems : groups;
+          var starts = staggerTargets.map(function (item) {
+            var cs = getComputedStyle(item);
+            return wasVisible ? {opacity: cs.opacity, transform: cs.transform} : {opacity: 0, transform: 'translateY(1.5rem)'};
           });
           menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
           if (value && !wasVisible) pinHeader();
@@ -1118,18 +1133,23 @@
               unpinHeader();
             }
           }
-          if (instant || reduce.matches || !mobile.matches || !duration || !panel) { finish(); }
+          if (instant || reduce.matches || !mobile.matches || !duration || !panel) {
+            if (panel) panel.style.clipPath = open ? clipOpen : clipClosed;
+            finish();
+          }
           else {
+            // OH Architecture wipe: expand/collapse the top edge via polygon clip-path.
             var panelAnimation = animate(panel, [
-              {clipPath: fromClip === 'none' ? 'inset(0rem)' : fromClip},
-              {clipPath: open ? 'inset(0rem)' : 'inset(0rem 0rem 100% 0rem)'}
-            ], {duration: open ? duration : duration * 0.8, delay: 0, fill: 'both'});
-            groups.forEach(function (group, i) {
-              var animation = animate(group, [starts[i], {
+              {clipPath: fromClip},
+              {clipPath: open ? clipOpen : clipClosed}
+            ], {duration: open ? duration : duration * 0.8, delay: 0, fill: 'both', easing: 'cubic-bezier(0.76, 0, 0.24, 1)'});
+            staggerTargets.forEach(function (item, i) {
+              var animation = animate(item, [starts[i], {
                 opacity: open ? 1 : 0,
                 transform: open ? 'translateY(0rem)' : 'translateY(-0.5rem)'
-              }], {duration: duration * (open ? 0.7 : 0.45),
-                delay: open ? duration * 0.18 + i * 75 : 0, fill: 'both'});
+              }], {duration: duration * (open ? 0.7 : 0.4),
+                delay: open ? duration * 0.22 + i * 55 : i * 30, fill: 'both',
+                easing: 'cubic-bezier(0.16, 1, 0.3, 1)'});
               if (animation) menuAnimations.push(animation);
             });
             if (panelAnimation) {
