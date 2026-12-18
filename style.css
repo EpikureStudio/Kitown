@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.47. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.48. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -97,6 +97,10 @@
    .counter--roller {
      display:block; width:100%; white-space:pre; text-align:center; will-change:transform;
    }
+   /* Left nav: inactive dimmed, current page full opacity (beats Webflow navbar variant opacity .5). */
+   html body [data-ki-nav] .nav--menu--left a.button { opacity:.5; }
+   html body [data-ki-nav] .nav--menu--left a.button[aria-current="page"],
+   html body [data-ki-nav] .nav--menu--left a.button.w--current { opacity:1; }
    /* Keep navbar fixed to match Webflow (.navbar { position:fixed }).
       After 200px scroll: Lightship-style frosted light bar + dark ink. */
    .navbar[data-ki-nav] {
