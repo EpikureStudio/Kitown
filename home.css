@@ -1,5 +1,7 @@
-/* Kitown — Home motion, v1.5.2. Load after style.css and the existing Swiper CSS.
-   Background parallax CSS lives in style.css (OH Architecture scrub model). */
+/* Kitown — Home motion, v1.5.3. Load after style.css and the existing Swiper CSS.
+   Background parallax CSS lives in style.css (OH Architecture scrub model).
+   Swiper dots use the same ease as button indicators: cubic-bezier(.16,1,.3,1).
+   Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left). */
   [data-ki-image-swap] .editorial--detail {
     cursor:pointer;
     z-index:2;
@@ -30,16 +32,34 @@
   [data-ki-slider] [data-ki-pagination-item] { transition:color .3s ease; }
   [data-ki-slider] [data-ki-pagination-item][hidden] { display:none; }
   [data-ki-slider] [data-ki-pagination-dot] {
-    transition:scale .4s cubic-bezier(.22,1,.36,1),background-color .3s ease,border-color .3s ease;
+    transition:
+      scale var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
+      background-color .3s cubic-bezier(.16,1,.3,1),
+      border-color .3s cubic-bezier(.16,1,.3,1);
   }
   [data-ki-slider] [data-ki-pagination-item]:focus-visible { outline:.125rem solid #083a42; outline-offset:.125rem; border-radius:999rem; }
   [data-ki-slider] [data-ki-pagination-item]:focus-visible [data-ki-pagination-dot] { scale:1.45; }
   [data-ki-slider] .portfolio--arrow {
-    transition:color .3s ease,background-color .3s ease,opacity .3s ease,scale .45s cubic-bezier(.22,1,.36,1);
+    position:relative; overflow:hidden;
+    transition:color .3s cubic-bezier(.16,1,.3,1),background-color .3s cubic-bezier(.16,1,.3,1),opacity .3s ease;
+  }
+  [data-ki-slider] .portfolio--arrow-mark,
+  [data-ki-slider] .portfolio--arrow-copy {
+    display:flex; width:100%; height:100%; align-items:center; justify-content:center;
+    transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
+  }
+  [data-ki-slider] .portfolio--arrow-copy {
+    position:absolute; inset:0rem; transform:translateX(-120%);
   }
   [data-ki-slider] .portfolio--arrow:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
+  [data-ki-slider] .portfolio--arrow:focus-visible .portfolio--arrow-mark { transform:translateX(120%); }
+  [data-ki-slider] .portfolio--arrow:focus-visible .portfolio--arrow-copy { transform:translateX(0%); }
   [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
-    opacity:.3; background-color:#f2f4f4; color:#083a42; cursor:default; pointer-events:none; scale:1;
+    opacity:.3; background-color:#f2f4f4; color:#083a42; cursor:default; pointer-events:none;
+  }
+  [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-mark,
+  [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-copy {
+    transform:none;
   }
   @media (hover:hover) and (pointer:fine) {
     [data-ki-slider] .portfolio--item:hover [data-ki-slide-image] { scale:1.045; }
@@ -47,7 +67,9 @@
     [data-ki-slider] .portfolio--item:hover .portfolio--bottom { translate:0 -.25rem; }
     [data-ki-slider] [data-ki-pagination-item]:hover { color:#083a42; }
     [data-ki-slider] [data-ki-pagination-item]:hover [data-ki-pagination-dot] { scale:1.45; }
-    [data-ki-slider] .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; scale:1.04; }
+    [data-ki-slider] .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; }
+    [data-ki-slider] .portfolio--arrow:enabled:hover .portfolio--arrow-mark { transform:translateX(120%); }
+    [data-ki-slider] .portfolio--arrow:enabled:hover .portfolio--arrow-copy { transform:translateX(0%); }
   }
   /* Fallback only if the single existing Swiper bundle is unavailable. */
   [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-swiper] { overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:var(--_sizes---page-padding,0rem); }
@@ -69,10 +91,12 @@
     [data-ki-slider] .swiper-wrapper,[data-ki-slider] [data-ki-slide-image],
     [data-ki-slider] .portfolio--overlay,[data-ki-slider] .portfolio--bottom,
     [data-ki-slider] [data-ki-pagination-item],[data-ki-slider] [data-ki-pagination-dot],
-    [data-ki-slider] .portfolio--arrow { transition:none; scale:none; translate:none; }
+    [data-ki-slider] .portfolio--arrow,
+    [data-ki-slider] .portfolio--arrow-mark,[data-ki-slider] .portfolio--arrow-copy { transition:none; scale:none; translate:none; }
     [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) [data-ki-slide-image],
-    [data-ki-slider] [data-ki-pagination-item]:is(:hover,:focus-visible) [data-ki-pagination-dot],
-    [data-ki-slider] .portfolio--arrow:enabled:hover { scale:1; }
+    [data-ki-slider] [data-ki-pagination-item]:is(:hover,:focus-visible) [data-ki-pagination-dot] { scale:1; }
+    [data-ki-slider] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark,
+    [data-ki-slider] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:none; }
     [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) .portfolio--bottom { translate:none; }
     [data-ki-process-item],[data-ki-process-media],[data-ki-process-image] { transform:none; clip-path:none; }
   }

@@ -1,11 +1,12 @@
-/* Kitown — Home runtime, v1.5.2.
+/* Kitown — Home runtime, v1.5.3.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
    Editorial big/small images swap on click with a FLIP ease.
+   Portfolio arrows get a BBF-style exit-right / enter-left mark+copy wrap.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.2';
+    var VERSION = '1.5.3';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -98,6 +99,17 @@
     }
     function gap(state) {
       return number(state.outer, 'data-ki-slider-gap', config.sliderGap, 0, 6);
+    }
+    function enhanceArrow(button) {
+      if (!button || button.querySelector('.portfolio--arrow-mark')) return;
+      var mark = document.createElement('span');
+      mark.className = 'portfolio--arrow-mark';
+      while (button.firstChild) mark.appendChild(button.firstChild);
+      var copy = document.createElement('span');
+      copy.className = 'portfolio--arrow-copy';
+      copy.setAttribute('aria-hidden', 'true');
+      copy.textContent = mark.textContent;
+      button.append(mark, copy);
     }
     function moved(state) {
       var instance = state.instance;
@@ -195,6 +207,8 @@
         function next() { select(state, state.index + 1); }
         if (state.prev) state.prev.addEventListener('click', prev);
         if (state.next) state.next.addEventListener('click', next);
+        enhanceArrow(state.prev);
+        enhanceArrow(state.next);
         state.controlsCleanup = function () {
           if (state.prev) state.prev.removeEventListener('click', prev);
           if (state.next) state.next.removeEventListener('click', next);
