@@ -1,10 +1,10 @@
-/* Kitown — About runtime, v1.3.4.
+/* Kitown — About runtime, v1.3.5.
    Team portraits: infinite Swiper loop with arrows + pagination dots.
    LinkedIn icons use URLs from the live kitown.fr team data (CMS field when bound).
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.4' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.5' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -118,9 +118,16 @@
       if (card.querySelector('[data-ki-team-linkedin], a.team--linkedin')) return;
       var url = linkedInUrlForCard(card);
       if (!url) return;
-      var meta = card.querySelector('.team--meta') || card;
       var nameEl = card.querySelector('.is--team-name, .team--name');
       var labelName = (nameEl && nameEl.textContent.trim()) || 'team member';
+      var row = card.querySelector('.team--name-row');
+      if (!row && nameEl && nameEl.parentNode) {
+        row = document.createElement('div');
+        row.className = 'team--name-row';
+        nameEl.parentNode.insertBefore(row, nameEl);
+        row.appendChild(nameEl);
+      }
+      var host = row || card.querySelector('.team--meta') || card;
       var link = document.createElement('a');
       link.className = 'team--linkedin';
       link.setAttribute('data-ki-team-linkedin', '');
@@ -129,7 +136,7 @@
       link.setAttribute('rel', 'noopener noreferrer');
       link.setAttribute('aria-label', 'LinkedIn profile of ' + labelName);
       link.innerHTML = LINKEDIN_ICON;
-      meta.appendChild(link);
+      host.appendChild(link);
     });
   }
 
@@ -480,7 +487,7 @@
   }
 
   window.KitownAbout = {
-    version: '1.3.4',
+    version: '1.3.5',
     config: config,
     refresh: refresh,
     destroy: destroy,
