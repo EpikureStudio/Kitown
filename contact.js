@@ -1,10 +1,11 @@
-/* Kitown — Contact, v1.1.2.
+/* Kitown — Contact, v1.1.3.
    Webflow owns delivery and success/error states. The phone enhancer adds
    phone_e164 and phone_country without renaming the editable native phone field.
+   Entity select can be prefilled from ?entity= via CTA links.
    No submission endpoint, animation library or fake success is added. */
    (function () {
     'use strict';
-    var VERSION = '1.1.2';
+    var VERSION = '1.1.3';
     if (window.KitownContact && window.KitownContact.version === VERSION) {
       window.KitownContact.refresh(); return;
     }
@@ -168,6 +169,31 @@
       return state.ready;
     }
   
+    function normalizeEntityParam(raw) {
+      var value=String(raw || '').trim().toLowerCase().replace(/[\s-]+/g,'_');
+      if(!value)return '';
+      if(value === 'kitown_properties' || value === 'properties' || value === 'property' || value === 'submit_a_property')return 'kitown_properties';
+      if(value === 'kitown_partners' || value === 'partners' || value === 'partner' || value === 'co_investment' || value === 'coinvestment')return 'kitown_partners';
+      return value;
+    }
+
+    function prefillEntity(select) {
+      if(!select || select.tagName !== 'SELECT')return;
+      var params;
+      try { params=new URLSearchParams(window.location.search); } catch (_) { return; }
+      var wanted=normalizeEntityParam(params.get('entity') || params.get('subject'));
+      if(!wanted)return;
+      var match=Array.prototype.find.call(select.options,function(option){
+        if(!option.value)return false;
+        var byValue=normalizeEntityParam(option.value) === wanted;
+        var byLabel=normalizeEntityParam(option.textContent) === wanted;
+        return byValue || byLabel;
+      });
+      if(!match)return;
+      select.value=match.value;
+      select.dispatchEvent(new Event('change',{bubbles:true}));
+    }
+
     function refresh() {
       if(!started || editing())return Promise.resolve();
       var root=document.querySelector('[data-ki-page="contact"]');if(!root)return Promise.resolve();
@@ -176,10 +202,11 @@
         var form=root.querySelector('form[data-form="contact"]');
         if(form) {
           Object.keys(defaults).forEach(function(name){var field=form.elements.namedItem(name);if(field && 'placeholder' in field && !field.getAttribute('placeholder'))field.setAttribute('placeholder',defaults[name]);});
-          var subject=form.elements.namedItem('subject');
-          if(subject && subject.tagName === 'SELECT') {
-            subject.required=true;
-            if(subject.options[0] && subject.options[0].value === '')subject.options[0].disabled=true;
+          var entity=form.elements.namedItem('entity') || form.querySelector('#contact-entity') || form.elements.namedItem('subject');
+          if(entity && entity.tagName === 'SELECT') {
+            entity.required=true;
+            if(entity.options[0] && entity.options[0].value === '')entity.options[0].disabled=true;
+            prefillEntity(entity);
           }
           var phone=form.querySelector('[data-phone="international"]') || form.elements.namedItem('phone');
           if(phone)tasks.push(enhancePhone(phone,form));
