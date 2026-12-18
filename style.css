@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.31. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.32. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -147,10 +147,25 @@
        /* Inset lives on the navbar so brand (outside .nav--menu) shares it with links. */
        --ki-menu-inset:3rem;
      }
-     .navbar[data-ki-nav][data-menu-open="true"] {
-       overflow:hidden;
+     .navbar[data-ki-nav][data-menu-open="true"],
+     .navbar[data-ki-nav].is--menu-visible {
+       z-index:10000 !important;
+       overflow:visible !important;
        /* Drop Webflow navbar padding so fixed overlay inset is the only edge. */
        padding-left:0 !important; padding-right:0 !important;
+       -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+       transform:none !important; filter:none !important;
+     }
+     /* Mobile Safari composites Vimeo/iframes above z-index — hide while the menu covers. */
+     html.ki-menu-open #kitown-hero-video,
+     html.ki-menu-open #kitown-process-video,
+     html.ki-menu-open .vimeo-bg,
+     html.ki-menu-open .vimeo-bg__iframe,
+     html.ki-menu-open .vimeo-bg__iframe-wrapper,
+     html.ki-menu-open .vimeo-bg__placeholder {
+       visibility:hidden !important;
+       opacity:0 !important;
+       pointer-events:none !important;
      }
      .navbar[data-ki-nav] .menu--trigger {
        z-index:5;
@@ -176,11 +191,11 @@
     .navbar[data-ki-nav] .navbar--bg {
       z-index:1;
       display:none;
-      background-color:#083a42 !important;
-      background-image:none !important;
+      background:#083a42 !important;
       opacity:1 !important;
     }
     .navbar[data-ki-nav] .navbar--bg.is--open,
+    .navbar[data-ki-nav].is--menu-visible .navbar--bg,
     .navbar[data-ki-nav][data-menu-open="true"] .navbar--bg {
       display:block !important;
       position:fixed !important;
@@ -188,9 +203,12 @@
       width:100% !important;
       height:100dvh !important;
       max-width:none !important;
-      background-color:#083a42 !important;
+      background:#083a42 !important;
       background-image:none !important;
       opacity:1 !important;
+      -webkit-transform:translateZ(0);
+      transform:translateZ(0);
+      isolation:isolate;
     }
      .navbar[data-ki-nav][data-menu-open="true"] .container--nav {
        z-index:2; position:relative;
@@ -208,18 +226,22 @@
        min-height:0 !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
        position:fixed; top:0; left:0; right:0; bottom:auto; z-index:2;
-       display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
+       display:flex !important; flex-flow:column; justify-content:flex-start; align-items:flex-start;
        width:100%; height:100dvh; max-width:none; min-height:0 !important;
        padding:5.25rem var(--ki-menu-inset) 2rem !important;
        overflow:hidden;
        grid-template-columns:none !important; grid-template-rows:none !important;
        gap:0 !important; color:#fff; text-align:left !important;
-       background-color:#083a42 !important;
+       background:#083a42 !important;
        background-image:none !important;
        opacity:1 !important;
+       -webkit-transform:translateZ(0);
+       transform:translateZ(0);
        transform-origin:top center;
+       isolation:isolate;
      }
      /* Brand is a sibling of .nav--menu under .container--nav — keep the same inset. */
      .navbar[data-ki-nav][data-menu-open="true"] .nav--brand,
