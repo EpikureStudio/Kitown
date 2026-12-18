@@ -1,8 +1,8 @@
-/* Kitown — Home motion, v1.5.4. Load after style.css and the existing Swiper CSS.
+/* Kitown — Home motion, v1.5.5. Load after style.css and the existing Swiper CSS.
    Background parallax CSS lives in style.css (OH Architecture scrub model).
-   Swiper dots use the same ease as button indicators: cubic-bezier(.16,1,.3,1).
    Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left).
-   Editorial image swap is a BBF-style opacity crossfade. */
+   Editorial image swap is a BBF-style opacity crossfade.
+   Slider dots + slide hover match Lightship (border morph dots, clip+scale hover). */
   [data-ki-image-swap] { position:relative; }
   [data-ki-image-swap] .editorial--detail {
     cursor:pointer;
@@ -24,23 +24,61 @@
   .editorial--fade-layer {
     display:block; object-fit:cover; overflow:hidden;
   }
-  [data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
-  [data-ki-slider] [data-ki-slide-image] { transition:scale .9s cubic-bezier(.22,1,.36,1); }
-  [data-ki-slider] .portfolio--overlay { transition:opacity .8s cubic-bezier(.22,1,.36,1); }
-  [data-ki-slider] .portfolio--bottom { transition:translate .8s cubic-bezier(.22,1,.36,1); }
-  [data-ki-slider] .portfolio--item:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
-  [data-ki-slider] .portfolio--item:focus-visible [data-ki-slide-image] { scale:1.045; }
-  [data-ki-slider] .portfolio--item:focus-visible .portfolio--bottom { translate:0 -.25rem; }
-  [data-ki-slider] [data-ki-pagination-item] { transition:color .3s ease; }
-  [data-ki-slider] [data-ki-pagination-item][hidden] { display:none; }
-  [data-ki-slider] [data-ki-pagination-dot] {
-    transition:
-      scale var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
-      background-color .3s cubic-bezier(.16,1,.3,1),
-      border-color .3s cubic-bezier(.16,1,.3,1);
+  [data-ki-slider] {
+    --ki-slider-ease:cubic-bezier(.38,0,.215,1);
+    --ki-slider-hover-ease:ease-out;
+    --ki-slide-radius:var(--_sizes---radius-8,.5rem);
   }
-  [data-ki-slider] [data-ki-pagination-item]:focus-visible { outline:.125rem solid #083a42; outline-offset:.125rem; border-radius:999rem; }
-  [data-ki-slider] [data-ki-pagination-item]:focus-visible [data-ki-pagination-dot] { scale:1.45; }
+  [data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
+  /* Lightship hover-scale: slight clip inset + image zoom. */
+  [data-ki-slider] .portfolio--item {
+    clip-path:inset(0 round var(--ki-slide-radius));
+    transition:clip-path .2s var(--ki-slider-hover-ease);
+  }
+  [data-ki-slider] [data-ki-slide-image] {
+    transform:scale(1);
+    transition:transform .2s var(--ki-slider-hover-ease);
+  }
+  [data-ki-slider] .portfolio--item:focus-visible {
+    outline:.125rem solid #083a42; outline-offset:.25rem;
+  }
+  [data-ki-slider] .portfolio--item:focus-visible {
+    clip-path:inset(1% round var(--ki-slide-radius));
+  }
+  [data-ki-slider] .portfolio--item:focus-visible [data-ki-slide-image] { transform:scale(1.025); }
+  /* Lightship dots: thick border = filled, thin border = ring. */
+  [data-ki-slider] [data-ki-pagination-item] {
+    transition:color .3s var(--ki-slider-ease);
+  }
+  [data-ki-slider] [data-ki-pagination-item][hidden] { display:none; }
+  [data-ki-slider] [data-ki-pagination-dot],
+  [data-ki-slider] [data-ki-pagination-dot].is--active {
+    position:relative;
+    display:block;
+    width:.5rem;
+    height:.5rem;
+    background-color:transparent !important;
+    border:0 !important;
+    border-radius:999rem;
+    scale:none;
+    transform:none;
+  }
+  [data-ki-slider] [data-ki-pagination-dot]::before {
+    content:"";
+    position:absolute;
+    left:0; top:0;
+    width:100%; height:100%;
+    box-sizing:border-box;
+    border-radius:999rem;
+    border:.25rem solid currentColor;
+    transition:border-width .3s var(--ki-slider-ease), border-color .3s var(--ki-slider-ease);
+  }
+  [data-ki-slider] [data-ki-pagination-dot].is--active::before {
+    border-width:.125rem;
+  }
+  [data-ki-slider] [data-ki-pagination-item]:focus-visible {
+    outline:.125rem solid #083a42; outline-offset:.125rem; border-radius:999rem;
+  }
   [data-ki-slider] .portfolio--arrow {
     position:relative; overflow:hidden;
     transition:color .3s cubic-bezier(.16,1,.3,1),background-color .3s cubic-bezier(.16,1,.3,1),opacity .3s ease;
@@ -64,11 +102,11 @@
     transform:none;
   }
   @media (hover:hover) and (pointer:fine) {
-    [data-ki-slider] .portfolio--item:hover [data-ki-slide-image] { scale:1.045; }
-    [data-ki-slider] .portfolio--item:hover .portfolio--overlay { opacity:.8; }
-    [data-ki-slider] .portfolio--item:hover .portfolio--bottom { translate:0 -.25rem; }
+    [data-ki-slider] .portfolio--item:hover {
+      clip-path:inset(1% round var(--ki-slide-radius));
+    }
+    [data-ki-slider] .portfolio--item:hover [data-ki-slide-image] { transform:scale(1.025); }
     [data-ki-slider] [data-ki-pagination-item]:hover { color:#083a42; }
-    [data-ki-slider] [data-ki-pagination-item]:hover [data-ki-pagination-dot] { scale:1.45; }
     [data-ki-slider] .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; }
     [data-ki-slider] .portfolio--arrow:enabled:hover .portfolio--arrow-mark { transform:translateX(120%); }
     [data-ki-slider] .portfolio--arrow:enabled:hover .portfolio--arrow-copy { transform:translateX(0%); }
@@ -90,16 +128,18 @@
     }
   }
   @media (prefers-reduced-motion:reduce) {
-    [data-ki-slider] .swiper-wrapper,[data-ki-slider] [data-ki-slide-image],
-    [data-ki-slider] .portfolio--overlay,[data-ki-slider] .portfolio--bottom,
+    [data-ki-slider] .swiper-wrapper,[data-ki-slider] .portfolio--item,
+    [data-ki-slider] [data-ki-slide-image],
     [data-ki-slider] [data-ki-pagination-item],[data-ki-slider] [data-ki-pagination-dot],
+    [data-ki-slider] [data-ki-pagination-dot]::before,
     [data-ki-slider] .portfolio--arrow,
-    [data-ki-slider] .portfolio--arrow-mark,[data-ki-slider] .portfolio--arrow-copy { transition:none; scale:none; translate:none; }
-    [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) [data-ki-slide-image],
-    [data-ki-slider] [data-ki-pagination-item]:is(:hover,:focus-visible) [data-ki-pagination-dot] { scale:1; }
+    [data-ki-slider] .portfolio--arrow-mark,[data-ki-slider] .portfolio--arrow-copy { transition:none; }
+    [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) {
+      clip-path:inset(0 round var(--ki-slide-radius));
+    }
+    [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) [data-ki-slide-image] { transform:none; }
     [data-ki-slider] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark,
     [data-ki-slider] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:none; }
-    [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) .portfolio--bottom { translate:none; }
     [data-ki-process-item],[data-ki-process-media],[data-ki-process-image] { transform:none; clip-path:none; }
   }
   @media print {
