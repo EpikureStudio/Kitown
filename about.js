@@ -1,10 +1,10 @@
-/* Kitown — About runtime, v1.3.6.
+/* Kitown — About runtime, v1.3.7.
    Team portraits: infinite Swiper loop with arrows + pagination dots.
    LinkedIn icons use URLs from the live kitown.fr team data (CMS field when bound).
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.6' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.7' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -111,11 +111,21 @@
     return LINKEDIN_BY_NAME[name] || '';
   }
 
+  function openLinkedInInNewTab(card) {
+    card.querySelectorAll('a.team--linkedin, a[data-ki-team-linkedin]').forEach(function (link) {
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+    });
+  }
+
   function ensureLinkedInIcons(state) {
     originals(state).forEach(function (item) {
       var card = item.querySelector('.team--card') || item;
       // Native Webflow CMS-bound icon takes priority; skip JS inject.
-      if (card.querySelector('[data-ki-team-linkedin], a.team--linkedin')) return;
+      if (card.querySelector('[data-ki-team-linkedin], a.team--linkedin')) {
+        openLinkedInInNewTab(card);
+        return;
+      }
       var url = linkedInUrlForCard(card);
       if (!url) return;
       var nameEl = card.querySelector('.is--team-name, .team--name');
@@ -494,7 +504,7 @@
   }
 
   window.KitownAbout = {
-    version: '1.3.6',
+    version: '1.3.7',
     config: config,
     refresh: refresh,
     destroy: destroy,
