@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.19. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.20. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.19';
+    var VERSION = '1.5.20';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -588,16 +588,31 @@
         }
       });
       var state = {el: el, done: false, tweens: [], animations: []};
+      function settle() {
+        // Keep fixed digit slots so spacing does not snap back to proportional text.
+        el.style.removeProperty('height');
+        el.style.removeProperty('overflow');
+        el.innerHTML = '';
+        Array.from(original).forEach(function (char) {
+          var span = document.createElement('span');
+          if (/\d/.test(char)) {
+            span.className = 'counter--digit';
+            span.style.width = digitW + 'px';
+          } else {
+            span.className = 'counter--static';
+          }
+          span.textContent = char;
+          el.appendChild(span);
+        });
+        el.classList.add('is--odometer');
+        el.setAttribute('aria-label', original);
+      }
       function finish() {
         if (state.done) return;
         state.done = true;
         state.tweens.forEach(function (tween) { if (tween && tween.kill) tween.kill(); });
         state.animations.forEach(function (animation) { try { animation.cancel(); } catch (error) {} });
-        el.classList.remove('is--odometer');
-        el.style.removeProperty('height');
-        el.style.removeProperty('overflow');
-        el.textContent = original;
-        el.removeAttribute('aria-label');
+        settle();
         counterStates.delete(el);
       }
       state.finish = finish;

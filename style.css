@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.19. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.20. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -81,16 +81,19 @@
    }
    .text--line-mask.is--roomy:nth-child(1) { margin-top:0; }
    .text--line { transform-origin:0% 100%; line-height:inherit; }
-   /* Regard-style digit roulette for Key Figures counters. */
+   /* Regard-style digit roulette for Key Figures counters.
+      Fixed digit slots stay after settle so letter-spacing does not snap. */
+   [data-animation="counter"],
+   [data-ki-counter] { font-variant-numeric:tabular-nums; }
    [data-animation="counter"].is--odometer,
    [data-ki-counter].is--odometer {
-     display:inline-flex; align-items:center; font-variant-numeric:tabular-nums;
+     display:inline-flex; align-items:center;
    }
-   .counter--mask,.counter--static {
+   .counter--mask,.counter--static,.counter--digit {
      box-sizing:content-box; display:inline-block; overflow:hidden;
      vertical-align:top; flex-shrink:0;
    }
-   .counter--mask { text-align:center; font-variant-numeric:tabular-nums; }
+   .counter--mask,.counter--digit { text-align:center; font-variant-numeric:tabular-nums; }
    .counter--roller {
      display:block; width:100%; white-space:pre; text-align:center; will-change:transform;
    }
