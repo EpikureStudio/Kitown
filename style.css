@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.16. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.17. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -73,7 +73,7 @@
    }
    [data-ki-footer-ready="true"] [data-ki-footer-background] { opacity:0; }
    /* Real SplitText lines. Soft finish keeps masks (overflow:visible) so metrics don't snap.
-      .is--roomy only when the source element line-height is ≥ 1.2. */
+      .is--roomy when source line-height is ≤ 1.2 (tight headings that clip). */
    .text--line-mask { overflow:clip; }
    .text--line-mask.is--roomy {
      line-height:1.5;

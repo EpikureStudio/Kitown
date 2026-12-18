@@ -1,4 +1,4 @@
-/* Kitown — common runtime, v1.5.16. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.17. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
@@ -322,11 +322,12 @@
           if (window.ScrollTrigger) gsap.registerPlugin(window.ScrollTrigger);
           splitRegistered = true;
         }
+        // Tight headings (lh ≤ 1.2) need extra mask room; looser body copy does not.
         var style = getComputedStyle(el);
         var fontSize = parseFloat(style.fontSize);
         var linePx = parseFloat(style.lineHeight);
         var lineRatio = (fontSize > 0 && Number.isFinite(linePx)) ? (linePx / fontSize) : 0;
-        var roomyMask = lineRatio >= 1.2 ? 'text--line-mask is--roomy' : 'text--line-mask';
+        var roomyMask = lineRatio > 0 && lineRatio <= 1.2 ? 'text--line-mask is--roomy' : 'text--line-mask';
         state.split = Split.create(el,{type:'lines',mask:'lines',linesClass:'text--line',aria:'none',autoSplit:false});
         (state.split.masks || []).forEach(function (mask) { mask.className = roomyMask; });
         var lines = state.split.lines || [];
