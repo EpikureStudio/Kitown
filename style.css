@@ -1,15 +1,13 @@
-/* Kitown — common motion, v1.3.12. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.13. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
-   Label roll stays CSS (OH secondary). Indicator is driven by GSAP in script.js
-   with the same ease-secondary curve; CSS below is the no-JS / no-GSAP fallback.
-   Border color stays native — only fill + scale animate. */
+   Button hover (label roll + indicator) is GSAP-only — no CSS transitions/easing.
+   Border color stays native. */
    .button--label-mask {
      display:inline-block; position:relative; overflow:clip; vertical-align:top; line-height:inherit;
    }
    .button--label-inner,.button--label-copy {
      display:block; line-height:inherit;
-     transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
    }
    .button--label-copy { position:absolute; inset:100% 0rem auto; pointer-events:none; }
    [data-ki-button] [data-ki-button-icon] {
@@ -17,29 +15,6 @@
      transform:scale(1);
      transform-origin:center;
      will-change:transform;
-     /* OH .g_circle fallback when GSAP is unavailable. */
-     transition:
-       transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
-       background-color .3s cubic-bezier(.16,1,.3,1);
-   }
-   /* GSAP owns the indicator — kill CSS transitions so they do not fight the tween. */
-   [data-ki-button][data-ki-icon-motion="gsap"] [data-ki-button-icon] {
-     transition:none;
-   }
-   /* Pointer hover via :hover; keyboard via data-ki-hover from script.js. */
-   @media (hover:hover) and (pointer:fine) {
-     [data-ki-button-mode="roll"]:hover .button--label-inner,
-     [data-ki-button-mode="roll"]:hover .button--label-copy {
-       transform:translateY(-100%);
-     }
-     [data-ki-button]:not([data-ki-icon-motion="gsap"]):hover [data-ki-button-icon] {
-       background-color:currentColor; transform:scale(.6);
-     }
-   }
-   [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-inner,
-   [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-copy { transform:translateY(-100%); }
-   [data-ki-button]:not([data-ki-icon-motion="gsap"])[data-ki-hover="true"] [data-ki-button-icon] {
-     background-color:currentColor; transform:scale(.6);
    }
    /* CTA cards are shared components. Keep the arrow mask available on every page. */
    [data-ki-cta-link] { transition:box-shadow .45s ease; }
@@ -100,15 +75,13 @@
    @media (prefers-reduced-motion:reduce) {
      .nav--intro-mask { overflow:visible; }
      .nav--intro-item { transform:none !important; opacity:1 !important; }
-     [data-ki-button][data-ki-hover] .button--label-inner,[data-ki-button][data-ki-hover] .button--label-copy,
-     [data-ki-button][data-ki-hover] [data-ki-button-icon],[data-ki-button]:hover [data-ki-button-icon],
+     [data-ki-button] .button--label-inner,[data-ki-button] .button--label-copy,
+     [data-ki-button] [data-ki-button-icon],
      [data-ki-footer] [data-ki-footer-arrow],
      [data-ki-footer] .social--icon,[data-ki-footer] .social--link,[data-ki-nav] {
        transition:none; transform:none;
      }
-     [data-ki-button] [data-ki-button-icon],
-     [data-ki-button]:hover [data-ki-button-icon],
-     [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
+     [data-ki-button] [data-ki-button-icon] {
        transform:none; background-color:transparent;
      }
      [data-ki-button] .button--label-copy { visibility:hidden; }

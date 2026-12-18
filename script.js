@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.12. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.13. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.12';
+    var VERSION = '1.3.13';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -598,29 +598,40 @@
           arrow.append(mark,arrowCopy);
         }
         var duration = number(button, 'duration', config.buttonDuration, 0, 3);
-        button.style.setProperty('--ki-button-duration', duration + 's');
-        // Label roll stays CSS :hover. Indicator matches OH via GSAP ease-secondary
-        // (CustomEase 0.16,1,0.35,1): scale 0.545s + fill 0.3s, border untouched.
+        // Button hover is GSAP-only (OH ease-secondary). No CSS transitions on the button.
         var icon = button.querySelector('[data-ki-button-icon]');
+        var labelInner = button.querySelector('.button--label-inner');
+        var labelCopy = button.querySelector('.button--label-copy');
         var gsap = window.gsap;
-        var useGsapIcon = !!(icon && !footerLink && gsap && typeof gsap.to === 'function');
-        var iconOn = false;
+        var canGsap = !!(gsap && typeof gsap.to === 'function');
+        var useGsapRoll = !!(canGsap && !footerLink && labelInner && labelCopy);
+        var useGsapIcon = !!(canGsap && icon && !footerLink);
+        var hoverOn = false;
         var pointerInside = false;
+        if (useGsapRoll) {
+          button.setAttribute('data-ki-button-motion', 'gsap');
+          gsap.set([labelInner, labelCopy], { yPercent: 0 });
+        }
         if (useGsapIcon) {
           button.setAttribute('data-ki-icon-motion', 'gsap');
           gsap.set(icon, { transformOrigin: '50% 50%', scale: 1, backgroundColor: 'rgba(0,0,0,0)' });
         }
-        function animateIcon(on) {
-          if (!useGsapIcon || reduce.matches || on === iconOn) return;
-          iconOn = on;
-          var fill = window.getComputedStyle(button).color || 'currentColor';
+        function animateHover(on) {
+          if (reduce.matches || on === hoverOn) return;
+          hoverOn = on;
+          if (!canGsap) return;
           var tl = gsap.timeline({ overwrite: true });
-          if (on) {
-            tl.to(icon, { scale: 0.6, duration: duration, ease: textEase }, 0);
-            tl.to(icon, { backgroundColor: fill, duration: Math.min(0.3, duration), ease: textEase }, 0);
-          } else {
-            tl.to(icon, { scale: 1, duration: duration, ease: textEase }, 0);
-            tl.to(icon, { backgroundColor: 'rgba(0,0,0,0)', duration: Math.min(0.3, duration), ease: textEase }, 0);
+          if (useGsapRoll) {
+            tl.to([labelInner, labelCopy], { yPercent: on ? -100 : 0, duration: duration, ease: textEase }, 0);
+          }
+          if (useGsapIcon) {
+            var fill = window.getComputedStyle(button).color || 'currentColor';
+            tl.to(icon, { scale: on ? 0.6 : 1, duration: duration, ease: textEase }, 0);
+            tl.to(icon, {
+              backgroundColor: on ? fill : 'rgba(0,0,0,0)',
+              duration: Math.min(0.3, duration),
+              ease: textEase
+            }, 0);
           }
         }
         function paint() {
@@ -628,27 +639,33 @@
           try { keyboardFocus = button.matches(':focus-visible'); } catch (_) { /* older browser */ }
           if (keyboardFocus) button.setAttribute('data-ki-hover', 'true');
           else button.removeAttribute('data-ki-hover');
-          animateIcon(pointerInside || keyboardFocus);
+          animateHover(pointerInside || keyboardFocus);
         }
-        if (useGsapIcon) {
+        if (useGsapRoll || useGsapIcon) {
           button.addEventListener('pointerenter', function (event) {
             if (event.pointerType === 'touch' || !hover.matches) return;
             pointerInside = true;
-            animateIcon(true);
+            animateHover(true);
           });
           button.addEventListener('pointerleave', function () {
             pointerInside = false;
             var keyboardFocus = false;
             try { keyboardFocus = button.matches(':focus-visible'); } catch (_) {}
-            animateIcon(keyboardFocus);
+            animateHover(keyboardFocus);
           });
         }
         ['focus','blur','keyup','keydown'].forEach(function (event) { button.addEventListener(event, paint); });
         reduce.addEventListener('change', function () {
-          if (reduce.matches && useGsapIcon) {
-            gsap.killTweensOf(icon);
-            gsap.set(icon, { scale: 1, backgroundColor: 'rgba(0,0,0,0)' });
-            iconOn = false;
+          if (reduce.matches && canGsap) {
+            if (useGsapRoll) {
+              gsap.killTweensOf([labelInner, labelCopy]);
+              gsap.set([labelInner, labelCopy], { yPercent: 0 });
+            }
+            if (useGsapIcon) {
+              gsap.killTweensOf(icon);
+              gsap.set(icon, { scale: 1, backgroundColor: 'rgba(0,0,0,0)' });
+            }
+            hoverOn = false;
           }
           paint();
         });
