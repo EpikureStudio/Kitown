@@ -1,4 +1,4 @@
-/* Kitown — common runtime, v1.5.12. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.13. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
@@ -167,7 +167,7 @@
       introQueue.length = 0;
       finishNavIntros();
       Array.from(textSplits.values()).forEach(function (state) {
-        if (state.options.load) finishText(state);
+        if (state.options.load) finishText(state, true);
       });
     }
     function finishNavIntros() {
@@ -263,7 +263,7 @@
       }
       return 1 - Math.pow(1 - t, 3);
     }
-    function finishText(state) {
+    function finishText(state, hard) {
       if (!state || state.done) return;
       state.done = true;
       if (state.trigger) state.trigger.kill();
@@ -271,16 +271,27 @@
       if (state.observer) state.observer.disconnect();
       pending.delete(state.el);
       observers.forEach(function (observer) { observer.unobserve(state.el); });
-      if (state.split) state.split.revert();
+      if (state.split) {
+        if (hard) {
+          state.split.revert();
+        } else {
+          // Keep SplitText markup so line metrics don't snap at the end.
+          (state.split.masks || []).forEach(function (mask) { mask.style.overflow = 'visible'; });
+          var gsapApi = window.gsap;
+          if (gsapApi && state.split.lines) {
+            gsapApi.set(state.split.lines, { clearProps: 'transform,rotation' });
+          }
+        }
+      }
       textSplits.delete(state.el);
     }
-    function finishAllText() {
-      Array.from(textSplits.values()).forEach(finishText);
+    function finishAllText(hard) {
+      Array.from(textSplits.values()).forEach(function (state) { finishText(state, hard); });
     }
     function reflowTexts() {
       var waiting = Array.from(textSplits.values()).filter(function (state) { return !state.played; })
         .map(function (state) { return [state.el,state.options]; });
-      finishAllText();
+      finishAllText(true);
       waiting.forEach(function (entry) { if (entry[0].isConnected) textReveal(entry[0],entry[1]); });
     }
     function refreshObserverGeometry() {
@@ -314,7 +325,7 @@
         state.split = Split.create(el,{type:'lines',mask:'lines',linesClass:'text--line',aria:'none',autoSplit:false});
         (state.split.masks || []).forEach(function (mask) { mask.className = 'text--line-mask'; });
         var lines = state.split.lines || [];
-        if (!lines.length) { finishText(state); return; }
+        if (!lines.length) { finishText(state, true); return; }
         state.tween = gsap.fromTo(lines,{yPercent:120,rotation:0.001},{
           yPercent:0,rotation:0,duration:config.duration,delay:config.delay,stagger:config.stagger,
           ease:textEase,paused:true,immediateRender:true,
@@ -322,7 +333,7 @@
         });
         function play() {
           if (state.done || state.played) return;
-          if (reduce.matches || disabled(el) || !el.isConnected) { finishText(state); return; }
+          if (reduce.matches || disabled(el) || !el.isConnected) { finishText(state, true); return; }
           state.played = true;
           state.tween.play(0);
         }
@@ -346,13 +357,13 @@
             // contentRect ignores Process parent transforms; boundingClientRect
             // includes them and previously cancelled these entrances too early.
             var replay = !state.played;
-            finishText(state);
+            finishText(state, true);
             if (replay && el.isConnected) textReveal(el,options);
           });
           state.observer.observe(el);
         }
       } catch (error) {
-        finishText(state); fallback();
+        finishText(state, true); fallback();
         if (config.debug) console.warn('[Kitown] Text reveal fallback',error.message);
       }
     }
@@ -765,13 +776,19 @@
             animate(background, [{transform:'scale(1.065)'},{transform:'scale(1)'}], {duration:1300,delay:0});
           }
         });
-        // The editable Webflow image remains the only asset source. A fixed
-        // background on its decorative wrapper reproduces the reference's reveal.
+        // Prefer OH scrub parallax when the media root is marked. Otherwise keep
+        // the fixed CSS background paint for the decorative wrapper.
         var background = footer.querySelector('[data-ki-footer-background]');
         var media = footer.querySelector('[data-ki-footer-media]');
         if (!background || !media) return;
+        var scrubParallax = media.getAttribute('data-animation') === 'parallax';
         var wide = window.matchMedia('(min-width: 62rem)');
         function paintBackground() {
+          if (scrubParallax) {
+            footer.removeAttribute('data-ki-footer-ready');
+            media.style.removeProperty('background-image');
+            return;
+          }
           var src = background.currentSrc || background.getAttribute('src');
           var enabled = !reduce.matches && hover.matches && wide.matches &&
             background.complete && background.naturalWidth > 0 && !!src;
@@ -1255,7 +1272,7 @@
         finishLoader();
         finishNavIntros();
         active.forEach(function (animation) { animation.cancel(); });
-        finishAllText();
+        finishAllText(true);
         Array.from(counterStates.values()).forEach(function (state) { state.finish(); }); active.clear();
         pending.forEach(function (play) { safely('reduced motion', play); });
         pending.clear(); observers.forEach(function (observer) { observer.disconnect(); });
