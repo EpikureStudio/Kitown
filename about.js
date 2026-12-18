@@ -1,10 +1,10 @@
-/* Kitown — About runtime, v1.3.5.
+/* Kitown — About runtime, v1.3.6.
    Team portraits: infinite Swiper loop with arrows + pagination dots.
    LinkedIn icons use URLs from the live kitown.fr team data (CMS field when bound).
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.5' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.6' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -336,7 +336,14 @@
           init: function () { paint(state); },
           slideChange: function () { paint(state); },
           realIndexChange: function () { paint(state); },
-          resize: function () { paint(state); },
+          resize: function (swiper) {
+            var nextGap = gapPx(state);
+            if (swiper.params.spaceBetween !== nextGap) {
+              swiper.params.spaceBetween = nextGap;
+              swiper.update();
+            }
+            paint(state);
+          },
           loopFix: function () { paint(state); }
         }
       });
@@ -487,7 +494,7 @@
   }
 
   window.KitownAbout = {
-    version: '1.3.5',
+    version: '1.3.6',
     config: config,
     refresh: refresh,
     destroy: destroy,
