@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.36. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.37. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.36';
+    var VERSION = '1.5.37';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -986,9 +986,11 @@
           });
         }
         function paint() {
+          // Only toggle Webflow open styles on the menu panel — not brand/trigger
+          // (those is--open rules swap logo/Close left-right vs the authored header).
           nav.classList.toggle('is--menu-visible', visible);
           document.documentElement.classList.toggle('ki-menu-open', visible);
-          nav.querySelectorAll('.nav--menu,.nav--menu--left,.nav--menu--right,.nav--menu-links,.nav--brand,.menu--trigger').forEach(function (el) {
+          nav.querySelectorAll('.nav--menu,.nav--menu--left,.nav--menu--right,.nav--menu-links,.navbar--bg').forEach(function (el) {
             el.classList.toggle('is--open', visible);
           });
         }
@@ -1084,7 +1086,13 @@
             visible = open; paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
-            applyClip(open ? clipOpen : clipClosed);
+            // Drop clip when open so Webflow overflow/layout own the panel.
+            if (open) {
+              menu.style.webkitClipPath = '';
+              menu.style.clipPath = '';
+            } else {
+              applyClip(clipClosed);
+            }
             if (gsapApi) {
               gsapApi.set(staggerTargets, open
                 ? {clearProps: 'opacity,transform,y'}
