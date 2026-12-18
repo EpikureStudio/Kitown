@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.29. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.30. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.29';
+    var VERSION = '1.5.30';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1004,8 +1004,8 @@
           return host;
         }
         ensureMenuMeta();
-        var clipClosed = 'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)';
-        var clipOpen = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
+        var heightClosed = '0px';
+        var heightOpen = '100dvh';
         var iconProgress = 0, iconFrame = 0;
         function drawIcon(progress) {
           iconProgress = progress;
@@ -1137,12 +1137,14 @@
           value = Boolean(value && mobile.matches);
           if (value === open && !(instant && visible)) { if (instant) setIcon(value,true); return; }
           var wasVisible = visible, myGeneration = ++generation;
-          var liveClip = panel && wasVisible ? getComputedStyle(panel).clipPath : clipClosed;
-          var fromClip = (!liveClip || liveClip === 'none') ? (wasVisible ? clipOpen : clipClosed) : liveClip;
-          var staggerTargets = menuItems.length ? menuItems : groups;
+          var metaHost = menu.querySelector('.nav--menu-links,[data-ki-menu-meta="ready"]');
+          var staggerTargets = (menuItems.length ? menuItems.slice() : groups.slice());
+          if (metaHost) {
+            Array.from(metaHost.children).forEach(function (child) { staggerTargets.push(child); });
+          }
           var starts = staggerTargets.map(function (item) {
             var cs = getComputedStyle(item);
-            return wasVisible ? {opacity: cs.opacity, transform: cs.transform} : {opacity: 0, transform: 'translateY(1.5rem)'};
+            return wasVisible ? {opacity: cs.opacity, transform: cs.transform === 'none' ? 'translateY(0rem)' : cs.transform} : {opacity: 0, transform: 'translateY(1.25rem)'};
           });
           menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
           if (value && !wasVisible) pinHeader();
@@ -1159,42 +1161,76 @@
           groups.forEach(function (group) { group.inert = !open; });
           paint();
           var duration = number(nav, 'menu-duration', config.menuDuration, 0, 2) * 1000;
+          function clearMenuInline() {
+            menu.style.height = '';
+            menu.style.overflow = '';
+            menu.style.minHeight = '';
+          }
           function finish() {
             if (generation !== myGeneration) return;
             visible = open; paint();
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
             menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
-            // Drop WAAPI fill so CSS .is--open / closed clip-path owns the resting state.
-            if (panel) panel.style.clipPath = '';
+            clearMenuInline();
+            staggerTargets.forEach(function (item) {
+              item.style.opacity = '';
+              item.style.transform = '';
+            });
             if (!open) {
               groups.forEach(function (group) { group.inert = false; });
               unpinHeader();
             }
           }
-          if (instant || reduce.matches || !mobile.matches || !duration || !panel) {
+          if (instant || reduce.matches || !mobile.matches || !duration) {
             finish();
           }
           else {
-            // OH Architecture wipe: expand/collapse the top edge via polygon clip-path.
-            var panelAnimation = animate(panel, [
-              {clipPath: fromClip},
-              {clipPath: open ? clipOpen : clipClosed}
-            ], {duration: open ? duration : duration * 0.8, delay: 0, fill: 'both', easing: 'cubic-bezier(0.76, 0, 0.24, 1)'});
+            // Tablet/mobile: .nav--menu grows height 0 → 100dvh, then children stagger in.
+            var liveHeight = wasVisible ? getComputedStyle(menu).height : heightClosed;
+            var fromHeight = (!liveHeight || liveHeight === '0px' || liveHeight === 'auto')
+              ? (wasVisible ? heightOpen : heightClosed)
+              : liveHeight;
+            if (open && !wasVisible) {
+              menu.style.minHeight = '0px';
+              menu.style.height = heightClosed;
+              menu.style.overflow = 'hidden';
+              staggerTargets.forEach(function (item) {
+                item.style.opacity = '0';
+                item.style.transform = 'translateY(1.25rem)';
+              });
+              void menu.offsetHeight;
+            } else {
+              menu.style.minHeight = '0px';
+              menu.style.overflow = 'hidden';
+              if (!menu.style.height) menu.style.height = fromHeight;
+            }
+            var heightDuration = open ? duration : duration * 0.75;
+            var heightDelay = open ? 0 : Math.min(180, staggerTargets.length * 30 + 40);
+            var menuAnimation = animate(menu, [
+              {height: fromHeight},
+              {height: open ? heightOpen : heightClosed}
+            ], {
+              duration: heightDuration,
+              delay: heightDelay,
+              fill: 'both',
+              easing: 'cubic-bezier(0.76, 0, 0.24, 1)'
+            });
             staggerTargets.forEach(function (item, i) {
               var animation = animate(item, [starts[i], {
                 opacity: open ? 1 : 0,
-                transform: open ? 'translateY(0rem)' : 'translateY(-0.5rem)'
-              }], {duration: duration * (open ? 0.7 : 0.4),
-                delay: open ? duration * 0.22 + i * 55 : i * 30, fill: 'both',
-                easing: 'cubic-bezier(0.16, 1, 0.3, 1)'});
+                transform: open ? 'translateY(0rem)' : 'translateY(-0.4rem)'
+              }], {
+                duration: duration * (open ? 0.55 : 0.35),
+                delay: open ? duration * 0.42 + i * 60 : i * 28,
+                fill: 'both',
+                easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
+              });
               if (animation) menuAnimations.push(animation);
             });
-            if (panelAnimation) {
-              menuAnimations.push(panelAnimation);
-              // Groups finish before the background; closing keeps native display
-              // classes until the last frame. A generation token handles rapid taps.
-              var oldFinish = panelAnimation.onfinish;
-              panelAnimation.onfinish = function () { if (oldFinish) oldFinish(); finish(); };
+            if (menuAnimation) {
+              menuAnimations.push(menuAnimation);
+              var oldFinish = menuAnimation.onfinish;
+              menuAnimation.onfinish = function () { if (oldFinish) oldFinish(); finish(); };
             } else finish();
           }
           if (open) {
