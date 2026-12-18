@@ -1,10 +1,10 @@
-/* Kitown — Contact, v1.1.1.
+/* Kitown — Contact, v1.1.2.
    Webflow owns delivery and success/error states. The phone enhancer adds
    phone_e164 and phone_country without renaming the editable native phone field.
    No submission endpoint, animation library or fake success is added. */
    (function () {
     'use strict';
-    var VERSION = '1.1.1';
+    var VERSION = '1.1.2';
     if (window.KitownContact && window.KitownContact.version === VERSION) {
       window.KitownContact.refresh(); return;
     }
@@ -97,6 +97,19 @@
           dropdownContainer:mobilePopup ? document.body : null
         });
         state.iti=iti;
+        var host = input.closest('.iti') || input.parentElement;
+        function syncDropdownWidth() {
+          if (!host || !input.isConnected) return;
+          var width = input.getBoundingClientRect().width;
+          if (width > 0) host.style.setProperty('--ki-phone-field-width', width.toFixed(2) + 'px');
+        }
+        syncDropdownWidth();
+        if ('ResizeObserver' in window) {
+          var widthObserver = new ResizeObserver(syncDropdownWidth);
+          widthObserver.observe(input);
+          state.widthObserver = widthObserver;
+        }
+        window.addEventListener('resize', syncDropdownWidth, {passive: true});
         var full=output(form,'phone_e164','e164'), country=output(form,'phone_country','country');
         function sync(validate) {
           var raw=input.value.trim(), data=iti.getSelectedCountryData() || {}, number='', valid=true;
