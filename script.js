@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.28. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.29. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.28';
+    var VERSION = '1.5.29';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -966,13 +966,13 @@
           trigger.appendChild(menuLabel);
         }
         function ensureMenuMeta() {
-          var existing = menu.querySelector('[data-ki-menu-meta]');
+          // Prefer Webflow's .nav--menu-links host (new navbar structure).
+          var host = menu.querySelector('.nav--menu-links') || menu;
+          var existing = host.querySelector('[data-ki-menu-meta]') || menu.querySelector('[data-ki-menu-meta]');
           if (existing) return existing;
+          if (host.getAttribute('data-ki-menu-meta') === 'ready') return host;
           var footer = document.querySelector('[data-ki-footer],.footer');
           if (!footer) return null;
-          var meta = document.createElement('div');
-          meta.className = 'nav--menu-meta';
-          meta.setAttribute('data-ki-menu-meta', '');
           var legal = document.createElement('div');
           legal.className = 'nav--menu-legal';
           Array.from(footer.querySelectorAll('.footer--legal a[href]')).forEach(function (source) {
@@ -985,7 +985,7 @@
             link.textContent = label;
             legal.appendChild(link);
           });
-          if (legal.childNodes.length) meta.appendChild(legal);
+          if (legal.childNodes.length) host.appendChild(legal);
           var socialSource = footer.querySelector('.footer--social');
           if (socialSource) {
             var social = socialSource.cloneNode(true);
@@ -997,11 +997,11 @@
               el.removeAttribute('data-ki-button');
               el.removeAttribute('data-ki-hover');
             });
-            meta.appendChild(social);
+            host.appendChild(social);
           }
-          if (!meta.childNodes.length) return null;
-          menu.appendChild(meta);
-          return meta;
+          if (!host.childNodes.length) return null;
+          host.setAttribute('data-ki-menu-meta', 'ready');
+          return host;
         }
         ensureMenuMeta();
         var clipClosed = 'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)';

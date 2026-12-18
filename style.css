@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.28. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.29. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -139,10 +139,13 @@
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right { pointer-events:none; }
 
-   /* OH Architecture mobile menu — MENU/Close text, full-viewport wipe, large stacked links. */
+   /* OH Architecture mobile menu — MENU/Close text, full-viewport wipe, large stacked links.
+      Brand + trigger sit beside .nav--menu in .container--nav; meta goes in .nav--menu-links. */
    @media screen and (max-width:61.9375rem) {
      .navbar[data-ki-nav] {
        z-index:1000;
+       /* Inset lives on the navbar so brand (outside .nav--menu) shares it with links. */
+       --ki-menu-inset:3rem;
      }
      .navbar[data-ki-nav][data-menu-open="true"] {
        overflow:hidden;
@@ -199,7 +202,6 @@
      */
      .navbar[data-ki-nav] .nav--menu.is--open,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
-       --ki-menu-inset:3rem;
        position:fixed; inset:0; z-index:2;
        display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
        width:100%; height:100dvh; max-width:none;
@@ -207,10 +209,11 @@
        overflow:hidden;
        grid-template-columns:none !important; grid-template-rows:none !important;
        gap:0 !important; color:#fff; text-align:left !important;
+       background-color:var(--_colors---main,#083a42) !important;
      }
-     /* Same inset as the links — don't keep the closed-nav pin left. */
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--brand,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--brand {
+     /* Brand is a sibling of .nav--menu under .container--nav — keep the same inset. */
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--brand,
+     .navbar[data-ki-nav] .nav--brand.is--open {
        position:fixed !important; z-index:4;
        top:1.5rem !important;
        left:var(--ki-menu-inset) !important;
@@ -286,13 +289,15 @@
      .navbar[data-ki-nav][data-menu-open="true"] .btn_circle {
        display:none !important;
      }
-     /* Legal + social cloned from footer, pinned to the bottom of the overlay. */
+     /* Legal + social live in Webflow's .nav--menu-links (margin-top:auto). */
+     .navbar[data-ki-nav] .nav--menu-links,
      .navbar[data-ki-nav] .nav--menu-meta {
        display:none;
      }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-links,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-meta {
        display:flex; flex-flow:column; align-items:flex-start;
-       align-self:stretch; margin-top:auto; margin-left:0 !important;
+       align-self:stretch; margin-top:auto !important; margin-left:0 !important;
        width:100%; gap:1.25rem;
        padding:2rem 0 0 !important;
      }
@@ -324,8 +329,7 @@
      }
    }
    @media screen and (max-width:47.9375rem) {
-     .navbar[data-ki-nav] .nav--menu.is--open,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
+     .navbar[data-ki-nav] {
        --ki-menu-inset:1.75rem;
      }
    }
