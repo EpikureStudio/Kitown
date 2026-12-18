@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.9. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.11. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.9';
+    var VERSION = '1.5.11';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -918,9 +918,10 @@
           if (src) logo.setAttribute('src', src);
           if (srcset) logo.setAttribute('srcset', srcset);
         }
-        function paintNavInk() {
-          var ink = window.getComputedStyle(nav).color || 'currentColor';
-          nav.querySelectorAll('[data-ki-button-icon]').forEach(function (icon) {
+        function paintNavInk(scrolled) {
+          // Only retint menu-link dots — never the CTA .btn circle.
+          var ink = scrolled ? '#083a42' : (window.getComputedStyle(nav).color || 'currentColor');
+          nav.querySelectorAll('.nav--menu--left [data-ki-button-icon]').forEach(function (icon) {
             icon.style.setProperty('--ki-indicator-ink', ink);
             icon.style.borderColor = ink;
           });
@@ -932,7 +933,7 @@
           nav.classList.toggle('is--scrolled', scrolled);
           nav.setAttribute('data-ki-scrolled', String(scrolled));
           paintLogo(scrolled);
-          paintNavInk();
+          paintNavInk(scrolled);
         }
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
         function setOpen(value, restoreFocus, instant) {
