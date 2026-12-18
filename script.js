@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.39. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.40. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.39';
+    var VERSION = '1.5.40';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1049,9 +1049,11 @@
           paintNavInk(scrolled);
         }
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
-        // OH: panel stays 100dvh (Webflow), reveal via clip-path.
-        var clipClosed = 'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)';
-        var clipOpen = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
+        // OH-style reveal: keep the panel rendered (Webflow uses display:none when
+        // closed, which kills clip-path interpolation). Clip with inset() instead.
+        var clipClosed = 'inset(0% 0% 100% 0%)';
+        var clipOpen = 'inset(0% 0% 0% 0%)';
+        var shellProps = ['display', 'position', 'inset', 'width', 'height', 'max-height', 'pointer-events', 'z-index'];
         function killMenuTimeline() {
           if (menuTimeline && typeof menuTimeline.kill === 'function') menuTimeline.kill();
           menuTimeline = null;
@@ -1063,6 +1065,23 @@
         function clearClip() {
           menu.style.webkitClipPath = '';
           menu.style.clipPath = '';
+        }
+        function armShell(active) {
+          if (!mobile.matches) {
+            shellProps.forEach(function (prop) { menu.style.removeProperty(prop); });
+            clearClip();
+            return;
+          }
+          // Keep a full-viewport panel always painted so GSAP can interpolate clip-path.
+          // Clip itself is owned by applyClip / the timeline — not by armShell.
+          menu.style.setProperty('display', 'flex', 'important');
+          menu.style.setProperty('position', 'fixed', 'important');
+          menu.style.setProperty('inset', '0px', 'important');
+          menu.style.setProperty('width', '100%', 'important');
+          menu.style.setProperty('height', '100dvh', 'important');
+          menu.style.setProperty('max-height', 'none', 'important');
+          menu.style.pointerEvents = active ? 'auto' : 'none';
+          menu.style.zIndex = active ? '2' : '0';
         }
         function hideStagger(gsapApi) {
           if (gsapApi) gsapApi.set(staggerTargets, {opacity: 0, y: 36});
@@ -1101,16 +1120,17 @@
             visible = open; paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
-            // Keep full clip while open so close can interpolate; clear when closed.
-            if (open) applyClip(clipOpen);
-            else clearClip();
-            if (open) clearStagger(gsapApi); else hideStagger(gsapApi);
-            if (!open) groups.forEach(function (group) { group.inert = !mobile.matches; });
+            armShell(open);
+            applyClip(open ? clipOpen : clipClosed);
+            if (open) clearStagger(gsapApi);
+            else {
+              hideStagger(gsapApi);
+              groups.forEach(function (group) { group.inert = !mobile.matches; });
+            }
             menuTimeline = null;
           }
 
           if (instant || reduce.matches || !mobile.matches || !duration) {
-            if (open) applyClip(clipOpen); else clearClip();
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             finish();
@@ -1118,7 +1138,6 @@
           }
 
           if (!gsapApi || typeof gsapApi.timeline !== 'function') {
-            if (open) applyClip(clipOpen); else clearClip();
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             finish();
@@ -1126,17 +1145,15 @@
           }
 
           if (open) {
-            // Clip shut first, then show Webflow .is--open panel, then reveal.
             hideStagger(gsapApi);
+            armShell(true);
             applyClip(clipClosed);
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
+            if (gsapApi.set) gsapApi.set(menu, {clipPath: clipClosed, webkitClipPath: clipClosed});
             void menu.offsetHeight;
             menuTimeline = gsapApi.timeline({onComplete: finish});
-            menuTimeline.fromTo(menu, {
-              clipPath: clipClosed,
-              webkitClipPath: clipClosed
-            }, {
+            menuTimeline.to(menu, {
               clipPath: clipOpen,
               webkitClipPath: clipOpen,
               duration: duration,
@@ -1152,9 +1169,11 @@
               }, duration * 0.42);
             }
           } else {
+            armShell(true);
             applyClip(clipOpen);
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
+            if (gsapApi.set) gsapApi.set(menu, {clipPath: clipOpen, webkitClipPath: clipOpen});
             menuTimeline = gsapApi.timeline({onComplete: finish});
             if (staggerTargets.length) {
               menuTimeline.to(staggerTargets, {
@@ -1180,14 +1199,14 @@
         function syncMobileShell() {
           if (!mobile.matches) {
             killMenuTimeline();
-            clearClip();
+            armShell(false);
             clearStagger(window.gsap);
             return;
           }
-          if (!open) {
-            clearClip();
-            hideStagger(window.gsap);
-          }
+          armShell(open);
+          applyClip(open ? clipOpen : clipClosed);
+          if (!open) hideStagger(window.gsap);
+          else clearStagger(window.gsap);
         }
         syncMobileShell();
         paint(); scrollState();
