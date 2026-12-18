@@ -1,56 +1,125 @@
-/* Kitown — About motion, v1.1.2. Load after style.css and native Webflow CSS.
+/* Kitown — About motion, v1.2.0. Load after style.css and native Webflow CSS.
    Layout, typography, spacing and breakpoints stay on native Webflow classes. */
-   [data-animation="team-marquee"][data-ki-marquee-ready="true"] {
-     overflow:hidden; scroll-snap-type:none; cursor:grab; touch-action:pan-y;
-   }
-   [data-animation="team-marquee"][data-ki-marquee-dragging="true"] {
-     cursor:grabbing; user-select:none;
-   }
-   /* Freeze portrait hover/focus chrome while dragging so cards stay aligned. */
-   [data-animation="team-marquee"][data-ki-marquee-dragging="true"] [data-animation="team-card"] .image--absolute100 {
-     filter:grayscale(1);
-   }
-   [data-animation="team-marquee"][data-ki-marquee-dragging="true"] [data-animation="team-card"] .team--meta {
-     opacity:0; transform:translateY(.375rem);
-   }
-   [data-animation="team-marquee"][data-ki-marquee-ready="true"] .team--list { will-change:transform; }
-   .team--toggle[hidden] { display:none; }
-   [data-animation="team-card"] { outline-offset:.25rem; }
-   [data-animation="team-card"]:focus-visible { outline:.125rem solid var(--_colors---main,#083a42); }
-   [data-animation="team-card"] .image--absolute100 { transition:filter .7s cubic-bezier(.22,1,.36,1); }
-   [data-animation="team-card"] .team--meta {
-     transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1);
-     text-shadow:0rem .0625rem .5rem rgba(0,0,0,.35);
-   }
-   .team--identity > :empty { display:none; }
-   @media (hover:hover) and (pointer:fine) {
-     [data-animation="team-card"] .image--absolute100 { filter:grayscale(1); }
-     [data-animation="team-card"] .team--meta { opacity:0; transform:translateY(.375rem); }
-     [data-animation="team-card"]:hover .image--absolute100,
-     [data-animation="team-card"]:focus-within .image--absolute100 { filter:grayscale(0); }
-     [data-animation="team-card"]:hover .team--meta,
-     [data-animation="team-card"]:focus-within .team--meta { opacity:1; transform:translateY(0rem); }
-   }
-   @media (hover:none), (pointer:coarse) {
-     [data-animation="team-card"] .image--absolute100 { filter:grayscale(0); }
-     [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
-   }
-   /* The existing shared navbar keeps its native Dark variant and button components.
-      This page-specific state accounts for nested variant bindings unsupported by MCP. */
-   [data-ki-page="about"] [data-ki-nav] .nav--menu--right .button {
-     background-color:var(--_colors---main,#083a42); color:var(--_colors---white,#fff);
-   }
-   @media (prefers-reduced-motion:reduce) {
-     [data-animation="team-marquee"] { overflow-x:auto; scroll-snap-type:x mandatory; }
-     [data-animation="team-marquee"] .team--list { will-change:auto; }
-     [data-animation="team-card"] .image--absolute100,
-     [data-animation="team-card"] .team--meta { transition:none; }
-     [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
-   }
-   @media print {
-     [data-ki-marquee-clone] { display:none; }
-     [data-animation="team-marquee"] { overflow:visible; }
-     [data-animation="team-marquee"] .team--list { transform:none !important; flex-wrap:wrap; width:100%; }
-     [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
-   }
-   
+
+/* Team snap slider — hide scrollbar, keep native overflow for arrow scrolling. */
+[data-animation="team-marquee"][data-ki-team-slider="true"] {
+  scroll-snap-type:x mandatory;
+  scrollbar-width:none;
+  -ms-overflow-style:none;
+}
+[data-animation="team-marquee"][data-ki-team-slider="true"]::-webkit-scrollbar { display:none; }
+[data-animation="team-marquee"][data-ki-team-slider="true"]:focus-visible {
+  outline:.125rem solid var(--_colors---white,#fff);
+  outline-offset:.25rem;
+}
+
+.team--arrows {
+  grid-column-gap:.5rem;
+  display:flex;
+  align-items:center;
+}
+.team--arrows[hidden] { display:none; }
+.team--arrow {
+  position:relative;
+  overflow:hidden;
+  width:2.25rem;
+  height:2.25rem;
+  color:var(--_colors---main,#083a42);
+  cursor:pointer;
+  background-color:#f2f4f4;
+  border-width:0;
+  border-radius:999rem;
+  justify-content:center;
+  align-items:center;
+  padding:0;
+  font-family:inherit;
+  font-size:.875rem;
+  font-weight:500;
+  line-height:1;
+  display:flex;
+  transition:color .3s cubic-bezier(.16,1,.3,1),background-color .3s cubic-bezier(.16,1,.3,1),opacity .3s ease;
+}
+.team--arrow-mark,
+.team--arrow-copy {
+  display:flex;
+  width:100%;
+  height:100%;
+  align-items:center;
+  justify-content:center;
+  transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
+}
+.team--arrow-copy {
+  position:absolute;
+  inset:0rem;
+  transform:translateX(-120%);
+}
+.team--arrow:focus-visible {
+  outline:.125rem solid #fff;
+  outline-offset:.25rem;
+}
+.team--arrow:focus-visible .team--arrow-mark { transform:translateX(120%); }
+.team--arrow:focus-visible .team--arrow-copy { transform:translateX(0%); }
+.team--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
+  opacity:.35;
+  cursor:default;
+  pointer-events:none;
+}
+.team--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .team--arrow-mark {
+  transform:translateX(0%);
+  transition:none;
+}
+.team--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .team--arrow-copy {
+  transform:translateX(-120%);
+  transition:none;
+}
+@media (hover:hover) and (pointer:fine) {
+  .team--arrow:enabled:hover {
+    background-color:#fff;
+    color:#083a42;
+  }
+  .team--arrow:enabled:hover .team--arrow-mark { transform:translateX(120%); }
+  .team--arrow:enabled:hover .team--arrow-copy { transform:translateX(0%); }
+}
+
+.team--toggle[hidden] { display:none; }
+[data-animation="team-card"] { outline-offset:.25rem; }
+[data-animation="team-card"]:focus-visible { outline:.125rem solid var(--_colors---main,#083a42); }
+[data-animation="team-card"] .image--absolute100 { transition:filter .7s cubic-bezier(.22,1,.36,1); }
+[data-animation="team-card"] .team--meta {
+  transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1);
+  text-shadow:0rem .0625rem .5rem rgba(0,0,0,.35);
+}
+.team--identity > :empty { display:none; }
+@media (hover:hover) and (pointer:fine) {
+  [data-animation="team-card"] .image--absolute100 { filter:grayscale(1); }
+  [data-animation="team-card"] .team--meta { opacity:0; transform:translateY(.375rem); }
+  [data-animation="team-card"]:hover .image--absolute100,
+  [data-animation="team-card"]:focus-within .image--absolute100 { filter:grayscale(0); }
+  [data-animation="team-card"]:hover .team--meta,
+  [data-animation="team-card"]:focus-within .team--meta { opacity:1; transform:translateY(0rem); }
+}
+@media (hover:none), (pointer:coarse) {
+  [data-animation="team-card"] .image--absolute100 { filter:grayscale(0); }
+  [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
+}
+
+/* The existing shared navbar keeps its native Dark variant and button components.
+   This page-specific state accounts for nested variant bindings unsupported by MCP. */
+[data-ki-page="about"] [data-ki-nav] .nav--menu--right .button {
+  background-color:var(--_colors---main,#083a42); color:var(--_colors---white,#fff);
+}
+
+@media (prefers-reduced-motion:reduce) {
+  [data-animation="team-card"] .image--absolute100,
+  [data-animation="team-card"] .team--meta,
+  .team--arrow,
+  .team--arrow-mark,
+  .team--arrow-copy { transition:none; }
+  [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
+}
+@media print {
+  [data-animation="team-marquee"] { overflow:visible; }
+  [data-animation="team-marquee"] .team--list { flex-wrap:wrap; width:100%; }
+  .team--arrows { display:none; }
+  [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
+}
