@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.32. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.33. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -127,243 +127,108 @@
      color:#083a42;
    }
    [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
-   [data-ki-nav] .menu--to-open,[data-ki-nav] .menu--to-close { pointer-events:none; }
    [data-ki-nav] .nav--menu { overscroll-behavior:contain; }
-   [data-ki-nav] .menu--label { display:none; }
    /* Left nav: inactive dimmed, current page full opacity (beats Webflow variant opacity). */
    html body [data-ki-nav] .nav--menu--left a.button { opacity:.5; }
    html body [data-ki-nav] .nav--menu--left a.button[aria-current="page"],
    html body [data-ki-nav] .nav--menu--left a.button.w--current { opacity:1; }
-   /* Runtime-only masks for the stagger after loading; native DOM stays in place. */
    .nav--intro-mask { overflow:clip; }
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
-   [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right { pointer-events:none; }
+   [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right,
+   [data-ki-nav][data-ki-menu-state="closing"] .nav--menu-links { pointer-events:none; }
 
-   /* OH Architecture mobile menu — MENU/Close text, full-viewport wipe, large stacked links.
-      Brand + trigger sit beside .nav--menu in .container--nav; meta goes in .nav--menu-links. */
+   /* Menu / Close roulette (OH-style vertical roll). */
+   .menu--label-mask {
+     display:inline-block; overflow:hidden; vertical-align:top; line-height:1em; height:1em;
+   }
+   .menu--label-track {
+     display:flex; flex-flow:column; align-items:flex-end;
+     will-change:transform;
+     transition:transform .545s cubic-bezier(.16,1,.3,1);
+   }
+   .menu--label-track span { display:block; line-height:1em; white-space:nowrap; }
+   .menu--trigger.is--open .menu--label-track,
+   [data-menu-open="true"] .menu--trigger .menu--label-track {
+     transform:translateY(-1em);
+   }
+   @media (prefers-reduced-motion:reduce) {
+     .menu--label-track { transition:none; }
+   }
+
+   /* Tablet / mobile open menu — height reveal + native Webflow content. */
    @media screen and (max-width:61.9375rem) {
      .navbar[data-ki-nav] {
        z-index:1000;
-       /* Inset lives on the navbar so brand (outside .nav--menu) shares it with links. */
        --ki-menu-inset:3rem;
      }
-     .navbar[data-ki-nav][data-menu-open="true"],
-     .navbar[data-ki-nav].is--menu-visible {
+     .navbar[data-ki-nav].is--menu-visible,
+     .navbar[data-ki-nav][data-menu-open="true"] {
        z-index:10000 !important;
-       overflow:visible !important;
-       /* Drop Webflow navbar padding so fixed overlay inset is the only edge. */
        padding-left:0 !important; padding-right:0 !important;
+       background:transparent !important;
        -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
-       transform:none !important; filter:none !important;
+       box-shadow:none !important;
      }
-     /* Mobile Safari composites Vimeo/iframes above z-index — hide while the menu covers. */
      html.ki-menu-open #kitown-hero-video,
      html.ki-menu-open #kitown-process-video,
      html.ki-menu-open .vimeo-bg,
      html.ki-menu-open .vimeo-bg__iframe,
      html.ki-menu-open .vimeo-bg__iframe-wrapper,
      html.ki-menu-open .vimeo-bg__placeholder {
-       visibility:hidden !important;
-       opacity:0 !important;
-       pointer-events:none !important;
+       visibility:hidden !important; opacity:0 !important; pointer-events:none !important;
      }
      .navbar[data-ki-nav] .menu--trigger {
-       z-index:5;
-       width:auto; min-width:auto; height:auto;
-       padding:.5rem 0;
-       border-radius:0;
-       font-size:.875rem; font-weight:500; letter-spacing:0; line-height:1em;
-       text-transform:none;
+       z-index:5; width:auto; min-width:0; height:auto;
+       padding:0; font-size:.875rem; font-weight:500; line-height:1em;
      }
-     .navbar[data-ki-nav] .menu--to-open,
-     .navbar[data-ki-nav] .menu--to-close { display:none !important; }
-     .navbar[data-ki-nav] .menu--label {
-       display:block; pointer-events:none;
-       font:inherit; text-transform:none; line-height:1em;
+     .navbar[data-ki-nav].is--scrolled:not([data-menu-open="true"]) .menu--trigger { color:#083a42; }
+     .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger,
+     .navbar[data-ki-nav] .menu--trigger.is--open {
+       position:fixed !important; top:1.5rem !important;
+       right:var(--ki-menu-inset) !important; left:auto !important; margin:0 !important;
+       color:#fff !important; background:transparent !important;
      }
-     .navbar[data-ki-nav].is--scrolled:not([data-menu-open="true"]) .menu--trigger {
-       background-color:transparent; color:#083a42;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
-       background-color:transparent; color:#fff;
-     }
-    /* Solid teal scrim behind the height-reveal menu (keeps hero video covered). */
-    .navbar[data-ki-nav] .navbar--bg {
-      z-index:1;
-      display:none;
-      background:#083a42 !important;
-      opacity:1 !important;
-    }
-    .navbar[data-ki-nav] .navbar--bg.is--open,
-    .navbar[data-ki-nav].is--menu-visible .navbar--bg,
-    .navbar[data-ki-nav][data-menu-open="true"] .navbar--bg {
-      display:block !important;
-      position:fixed !important;
-      inset:0 !important;
-      width:100% !important;
-      height:100dvh !important;
-      max-width:none !important;
-      background:#083a42 !important;
-      background-image:none !important;
-      opacity:1 !important;
-      -webkit-transform:translateZ(0);
-      transform:translateZ(0);
-      isolation:isolate;
-    }
-     .navbar[data-ki-nav][data-menu-open="true"] .container--nav {
-       z-index:2; position:relative;
-       max-width:none; width:100%;
-       margin:0 !important;
-       padding:0 !important;
-     }
-     /*
-       One shared inset for logo, links, legal, social.
-       Do NOT use --_sizes---page-padding here: it stays 5rem on .navbar
-       (the 1.25rem override lives on .main-wrapper only) and pushed everything center.
-       1.75rem / 3rem match Webflow's own mobile / tablet navbar padding.
-     */
-     .navbar[data-ki-nav] .nav--menu {
-       min-height:0 !important;
-     }
-     .navbar[data-ki-nav] .nav--menu.is--open,
-     .navbar[data-ki-nav].is--menu-visible .nav--menu,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
-       position:fixed; top:0; left:0; right:0; bottom:auto; z-index:2;
-       display:flex !important; flex-flow:column; justify-content:flex-start; align-items:flex-start;
-       width:100%; height:100dvh; max-width:none; min-height:0 !important;
-       padding:5.25rem var(--ki-menu-inset) 2rem !important;
-       overflow:hidden;
-       grid-template-columns:none !important; grid-template-rows:none !important;
-       gap:0 !important; color:#fff; text-align:left !important;
-       background:#083a42 !important;
-       background-image:none !important;
-       opacity:1 !important;
-       -webkit-transform:translateZ(0);
-       transform:translateZ(0);
-       transform-origin:top center;
-       isolation:isolate;
-     }
-     /* Brand is a sibling of .nav--menu under .container--nav — keep the same inset. */
      .navbar[data-ki-nav][data-menu-open="true"] .nav--brand,
      .navbar[data-ki-nav] .nav--brand.is--open {
        position:fixed !important; z-index:4;
-       top:1.5rem !important;
-       left:var(--ki-menu-inset) !important;
-       right:auto !important;
-       margin:0 !important; padding:0 !important;
+       top:1.5rem !important; left:var(--ki-menu-inset) !important; right:auto !important;
      }
-     .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
-       position:fixed !important; z-index:5;
-       top:1.5rem !important;
-       right:var(--ki-menu-inset) !important;
-       left:auto !important;
-       margin:0 !important;
+     .navbar[data-ki-nav] .navbar--bg { display:none !important; }
+     .navbar[data-ki-nav] .nav--menu {
+       min-height:0 !important;
+       background:#083a42 !important;
      }
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left,
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
-       display:flex !important; flex-flow:column; justify-content:flex-start; align-items:flex-start;
-       align-self:stretch; width:100%; max-width:none;
-       margin:0 !important; padding:0 !important;
-       gap:.55rem; text-align:left !important;
+     .navbar[data-ki-nav] .nav--menu.is--open,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu {
+       display:flex !important; flex-flow:column; align-items:flex-start; justify-content:flex-start;
+       position:fixed; top:0; left:0; right:0; z-index:2;
+       width:100%; height:100vh; height:100dvh; min-height:0 !important;
+       overflow:hidden;
+       background:#083a42 !important;
+       color:#fff;
+       -webkit-transform:translateZ(0); transform:translateZ(0); isolation:isolate;
      }
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
-       margin-top:.55rem !important;
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .button {
+       background:transparent !important; border:0 !important; border-radius:0 !important;
+       box-shadow:none !important; padding:0 !important; color:#fff !important; opacity:1 !important;
+       font-size:clamp(1.875rem,8vw,2.625rem) !important; font-weight:500; line-height:1.1em !important;
+       text-transform:none !important; width:max-content !important; height:auto !important;
      }
-     .navbar[data-ki-nav] .nav--menu.is--open .button--wrapper,
-     .navbar[data-ki-nav][data-menu-open="true"] .button--wrapper {
-       display:flex !important; justify-content:flex-start !important; align-items:flex-start !important;
-       width:100%; margin:0 !important; padding:0 !important; text-align:left !important;
-     }
-    /* Primary nav links only — title case, large type, not a pill CTA. */
-    .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
-    .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
-    .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .button,
-    .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left .button,
-    .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .btn,
-    .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .button {
-      display:inline-flex !important; align-items:center; justify-content:flex-start;
-      width:max-content !important; min-width:0 !important; max-width:none !important;
-      height:auto !important; min-height:0 !important;
-      margin:0 !important; margin-inline:0 !important; padding:0 !important;
-      overflow:visible !important;
-      background:transparent !important; border:0 !important; border-radius:0 !important;
-      box-shadow:none !important; gap:0 !important;
-      color:#fff !important; opacity:1 !important;
-      font-size:clamp(1.875rem,8vw,2.625rem) !important; font-weight:500; line-height:1.1em !important;
-      text-align:left !important; text-transform:none !important; letter-spacing:0; white-space:nowrap !important;
-    }
-    html body .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left a.button { opacity:1 !important; }
-    .navbar[data-ki-nav] .nav--menu.is--open .btn_contain,
-    .navbar[data-ki-nav][data-menu-open="true"] .btn_contain {
-      display:contents !important;
-      overflow:visible !important; width:auto !important; max-width:none !important;
-      line-height:1em;
-    }
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button--text,
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .button--text,
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn_text,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left .button--text,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .button--text,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .btn_text {
-       font-size:inherit !important; font-weight:inherit !important;
-       line-height:inherit !important; text-transform:none !important;
-       letter-spacing:0 !important; white-space:normal !important;
-       color:inherit !important; text-shadow:none !important; transform:none !important;
-     }
+     html body .navbar[data-ki-nav].is--menu-visible .nav--menu--left a.button { opacity:1 !important; }
+     .navbar[data-ki-nav] .nav--menu.is--open .btn_contain { display:contents !important; }
      .navbar[data-ki-nav] .nav--menu.is--open .button--indicator,
      .navbar[data-ki-nav] .nav--menu.is--open .button--arrow,
-     .navbar[data-ki-nav] .nav--menu.is--open .btn_circle,
-     .navbar[data-ki-nav][data-menu-open="true"] .button--indicator,
-     .navbar[data-ki-nav][data-menu-open="true"] .button--arrow,
-     .navbar[data-ki-nav][data-menu-open="true"] .btn_circle {
-       display:none !important;
-     }
-     /* Legal + social live in Webflow's .nav--menu-links (margin-top:auto). */
-     .navbar[data-ki-nav] .nav--menu-links,
-     .navbar[data-ki-nav] .nav--menu-meta {
-       display:none;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-links,
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-meta {
-       display:flex; flex-flow:column; align-items:flex-start;
-       align-self:stretch; margin-top:auto !important; margin-left:0 !important;
-       width:100%; gap:1.25rem;
-       padding:2rem 0 0 !important;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-legal {
-       display:flex; flex-flow:column; align-items:flex-start;
-       margin:0 !important; padding:0 !important; gap:.35rem;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-legal-link {
-       color:#fff; text-decoration:none;
-       margin:0 !important; padding:0 !important;
-       font-size:.9375rem; font-weight:400; line-height:1.3em;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social {
-       display:flex; flex-flow:row; align-items:center;
-       margin:0 !important; padding:0 !important; gap:.5rem;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social .social--link {
-       display:inline-flex; align-items:center; justify-content:center;
-       width:2.25rem; height:2.25rem;
-       color:#fff; background:transparent;
-       border:.0625rem solid rgba(255,255,255,.85); border-radius:999px;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social .social--icon {
-       width:1rem; height:1rem;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"].is--scrolled {
-       background-color:transparent !important; box-shadow:none !important;
-       -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+     .navbar[data-ki-nav] .nav--menu.is--open .btn_circle { display:none !important; }
+     .navbar[data-ki-nav] .nav--menu.is--open .button--text,
+     .navbar[data-ki-nav] .nav--menu.is--open .btn_text {
+       font-size:inherit !important; font-weight:inherit !important; color:inherit !important;
+       text-transform:none !important; text-shadow:none !important; transform:none !important;
      }
    }
    @media screen and (max-width:47.9375rem) {
-     .navbar[data-ki-nav] {
-       --ki-menu-inset:1.75rem;
-     }
+     .navbar[data-ki-nav] { --ki-menu-inset:1.75rem; }
    }
    /* Keyboard states also work without hover or motion. */
    [data-ki-button]:focus-visible,.social--link:focus-visible,[data-ki-menu-toggle]:focus-visible {

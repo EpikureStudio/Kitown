@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.32. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.33. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.32';
+    var VERSION = '1.5.33';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -950,92 +950,34 @@
         var open = false, visible = false, locked = false, oldOverflow = '', inerted = [];
         var generation = 0, menuAnimations = [], scrollFrame = 0;
         var oldRole = nav.getAttribute('role');
-        var brand = nav.querySelector('.nav--brand'), pinned = [];
-        var panel = nav.querySelector('.navbar--bg');
-        var groups = Array.from(nav.querySelectorAll('.nav--menu--left,.nav--menu--right'));
-        var menuItems = Array.from(nav.querySelectorAll('.nav--menu--left .button--wrapper,.nav--menu--right .btn,.nav--menu--right .button--wrapper'));
-        var lineTop = trigger.querySelector('[data-menu-line="top"]');
-        var lineBottom = trigger.querySelector('[data-menu-line="bottom"]');
-        var menuLabel = trigger.querySelector('[data-ki-menu-label]');
-        if (!menuLabel) {
-          menuLabel = document.createElement('span');
-          menuLabel.className = 'menu--label';
-          menuLabel.setAttribute('data-ki-menu-label', '');
-          menuLabel.setAttribute('aria-hidden', 'true');
-          menuLabel.textContent = 'Menu';
-          trigger.appendChild(menuLabel);
-        }
-        function ensureMenuMeta() {
-          // Prefer Webflow's .nav--menu-links host (new navbar structure).
-          var host = menu.querySelector('.nav--menu-links') || menu;
-          var existing = host.querySelector('[data-ki-menu-meta]') || menu.querySelector('[data-ki-menu-meta]');
-          if (existing) return existing;
-          if (host.getAttribute('data-ki-menu-meta') === 'ready') return host;
-          var footer = document.querySelector('[data-ki-footer],.footer');
-          if (!footer) return null;
-          var legal = document.createElement('div');
-          legal.className = 'nav--menu-legal';
-          Array.from(footer.querySelectorAll('.footer--legal a[href]')).forEach(function (source) {
-            var href = source.getAttribute('href') || '';
-            var label = (source.textContent || '').replace(/\s+/g, ' ').trim();
-            if (!/legal-notices|privacy-policy/i.test(href) && !/legal notices|privacy/i.test(label)) return;
-            var link = document.createElement('a');
-            link.className = 'nav--menu-legal-link';
-            link.href = href;
-            link.textContent = label;
-            legal.appendChild(link);
-          });
-          if (legal.childNodes.length) host.appendChild(legal);
-          var socialSource = footer.querySelector('.footer--social');
-          if (socialSource) {
-            var social = socialSource.cloneNode(true);
-            social.className = 'nav--menu-social';
-            social.removeAttribute('data-animation');
-            social.removeAttribute('data-ki-footer-part');
-            Array.from(social.querySelectorAll('[data-animation],[data-ki-button],[data-ki-hover]')).forEach(function (el) {
-              el.removeAttribute('data-animation');
-              el.removeAttribute('data-ki-button');
-              el.removeAttribute('data-ki-hover');
-            });
-            host.appendChild(social);
-          }
-          if (!host.childNodes.length) return null;
-          host.setAttribute('data-ki-menu-meta', 'ready');
-          return host;
-        }
-        ensureMenuMeta();
-        var heightClosed = '0px';
-        var heightOpen = '100dvh';
-        var iconProgress = 0, iconFrame = 0;
-        function drawIcon(progress) {
-          iconProgress = progress;
-          function draw(line,from,to) {
-            if (!line) return;
-            ['x1','y1','x2','y2'].forEach(function (key,i) {
-              line.setAttribute(key,String(Math.round((from[i] + (to[i]-from[i]) * progress) * 10000) / 10000));
-            });
-          }
-          // SVG coordinates are unitless, not CSS pixel dimensions.
-          draw(lineTop,[1.5,9.5,22.5,9.5],[5,5,19,19]);
-          draw(lineBottom,[1.5,14.5,11.5,14.5],[5,19,19,5]);
-        }
-        function setIcon(value,instant) {
-          if (menuLabel) menuLabel.textContent = value ? 'Close' : 'Menu';
-          if (iconFrame) { cancelAnimationFrame(iconFrame); iconFrame = 0; }
-          if (!lineTop || !lineBottom) return;
-          var target = value ? 1 : 0, from = iconProgress;
-          var duration = config.menuIconDuration * 1000 * Math.abs(target-from);
-          if (instant || reduce.matches || !duration || mobile.matches) { drawIcon(target); return; }
-          var start = performance.now();
-          function step(now) {
-            var t = Math.min(1,Math.max(0,(now-start)/duration));
-            var eased = t < 0.5 ? 4*t*t*t : 1-Math.pow(-2*t+2,3)/2;
-            drawIcon(from+(target-from)*eased);
-            if (t < 1) iconFrame = requestAnimationFrame(step); else iconFrame = 0;
-          }
-          iconFrame = requestAnimationFrame(step);
-        }
-  
+        var groups = Array.from(nav.querySelectorAll('.nav--menu--left,.nav--menu--right,.nav--menu-links'));
+        var staggerTargets = Array.from(menu.querySelectorAll(
+          '.nav--menu--left > .button--wrapper,.nav--menu--right > .btn,.nav--menu--right > .button--wrapper,.nav--menu-links > .button--wrapper,.nav--menu-links > .footer--social'
+        ));
+        var heightClosed = '0px', heightOpen = '100dvh';
+
+        // Build Menu / Close roulette from the authored trigger label.
+        (function setupLabelRoll() {
+          if (trigger.querySelector('[data-ki-menu-label]')) return;
+          var source = trigger.querySelector('div,span') || trigger;
+          var openText = ((source.textContent || 'Menu').replace(/\s+/g, ' ').trim()) || 'Menu';
+          var mask = document.createElement('span');
+          mask.className = 'menu--label-mask';
+          mask.setAttribute('data-ki-menu-label', '');
+          mask.setAttribute('aria-hidden', 'true');
+          var track = document.createElement('span');
+          track.className = 'menu--label-track';
+          var lineOpen = document.createElement('span');
+          lineOpen.textContent = openText;
+          var lineClose = document.createElement('span');
+          lineClose.textContent = 'Close';
+          track.appendChild(lineOpen);
+          track.appendChild(lineClose);
+          mask.appendChild(track);
+          trigger.textContent = '';
+          trigger.appendChild(mask);
+        })();
+
         function links() {
           return Array.from(nav.querySelectorAll('a[href],button,[tabindex="0"]')).filter(function (el) {
             return !el.disabled && !el.closest('[inert]') && el.getClientRects().length > 0;
@@ -1044,34 +986,9 @@
         function paint() {
           nav.classList.toggle('is--menu-visible', visible);
           document.documentElement.classList.toggle('ki-menu-open', visible);
-          nav.querySelectorAll('.navbar--bg,.nav--menu,.nav--menu--left,.nav--menu--right,.nav--brand,.menu--trigger').forEach(function (el) {
+          nav.querySelectorAll('.nav--menu,.nav--menu--left,.nav--menu--right,.nav--menu-links,.nav--brand,.menu--trigger').forEach(function (el) {
             el.classList.toggle('is--open', visible);
           });
-          var iconOpen = nav.querySelector('.menu--to-open'), iconClose = nav.querySelector('.menu--to-close');
-          if (lineTop && lineBottom) {
-            // The same two strokes morph continuously; there is no icon swap.
-            if (iconOpen) iconOpen.classList.remove('is--hidden');
-            if (iconClose) iconClose.classList.remove('is--visible');
-          } else {
-            if (iconOpen) iconOpen.classList.toggle('is--hidden',open);
-            if (iconClose) iconClose.classList.toggle('is--visible',open);
-          }
-        }
-        function pinHeader() {
-          // Horizontal inset is CSS (--ki-menu-inset) so logo + links share one edge.
-          // Only remember previous inline styles so unpin can restore them.
-          if (pinned.length) return;
-          [brand, trigger].filter(Boolean).forEach(function (el) {
-            var previous = {};
-            ['top','left','right'].forEach(function (key) { previous[key] = el.style[key]; });
-            pinned.push([el, previous]);
-          });
-        }
-        function unpinHeader() {
-          pinned.forEach(function (entry) {
-            Object.keys(entry[1]).forEach(function (key) { entry[0].style[key] = entry[1][key]; });
-          });
-          pinned = [];
         }
         function lock() {
           if (locked) return;
@@ -1096,7 +1013,6 @@
         function paintLogo(scrolled) {
           var logo = nav.querySelector('.logo--image');
           if (!logo) return;
-          // Dark variant already uses the teal mark; only swap the white hero logo.
           if (/\bw-variant-c1d23e2d-aaa6-3270-f49f-440cbad5110c\b/.test(nav.className)) return;
           if (!logo.getAttribute('data-ki-logo-white')) {
             var whiteSrc = logo.getAttribute('src') || '';
@@ -1111,14 +1027,13 @@
               .replace(/kitown-logo-white/g, 'kitown-logo-teal')
               .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e'));
           }
-          var useTeal = scrolled;
+          var useTeal = scrolled && !visible;
           var src = logo.getAttribute(useTeal ? 'data-ki-logo-teal' : 'data-ki-logo-white');
           var srcset = logo.getAttribute(useTeal ? 'data-ki-logo-teal-srcset' : 'data-ki-logo-white-srcset');
           if (src) logo.setAttribute('src', src);
           if (srcset) logo.setAttribute('srcset', srcset);
         }
         function paintNavInk(scrolled) {
-          // Only retint menu-link dots — never the CTA .btn circle.
           var ink = scrolled ? '#083a42' : (window.getComputedStyle(nav).color || 'currentColor');
           nav.querySelectorAll('.nav--menu--left [data-ki-button-icon]').forEach(function (icon) {
             icon.style.setProperty('--ki-indicator-ink', ink);
@@ -1127,7 +1042,6 @@
         }
         function scrollState() {
           scrollFrame = 0;
-          // Lightship-style chrome after 200px on every breakpoint.
           var scrolled = window.scrollY > number(nav, 'data-nav-threshold', 200, 0, 4000);
           nav.classList.toggle('is--scrolled', scrolled);
           nav.setAttribute('data-ki-scrolled', String(scrolled));
@@ -1137,21 +1051,16 @@
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
         function setOpen(value, restoreFocus, instant) {
           value = Boolean(value && mobile.matches);
-          if (value === open && !(instant && visible)) { if (instant) setIcon(value,true); return; }
+          if (value === open && !(instant && visible)) return;
           var wasVisible = visible, myGeneration = ++generation;
-          var metaHost = menu.querySelector('.nav--menu-links,[data-ki-menu-meta="ready"]');
-          var staggerTargets = (menuItems.length ? menuItems.slice() : groups.slice());
-          if (metaHost) {
-            Array.from(metaHost.children).forEach(function (child) { staggerTargets.push(child); });
-          }
           var starts = staggerTargets.map(function (item) {
             var cs = getComputedStyle(item);
-            return wasVisible ? {opacity: cs.opacity, transform: cs.transform === 'none' ? 'translateY(0rem)' : cs.transform} : {opacity: 0, transform: 'translateY(1.25rem)'};
+            return wasVisible
+              ? {opacity: cs.opacity, transform: cs.transform === 'none' ? 'translateY(0rem)' : cs.transform}
+              : {opacity: 0, transform: 'translateY(1.25rem)'};
           });
           menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
-          if (value && !wasVisible) pinHeader();
           open = value; visible = open || wasVisible;
-          setIcon(open,instant || !mobile.matches);
           nav.setAttribute('data-menu-open', String(open));
           nav.setAttribute('data-ki-menu-state', open ? 'opening' : 'closing');
           trigger.setAttribute('aria-expanded', String(open));
@@ -1162,95 +1071,90 @@
           }
           groups.forEach(function (group) { group.inert = !open; });
           paint();
+          paintLogo(nav.classList.contains('is--scrolled'));
           var duration = number(nav, 'menu-duration', config.menuDuration, 0, 2) * 1000;
-          function clearMenuInline() {
+          function clearInline() {
             menu.style.height = '';
             menu.style.overflow = '';
             menu.style.minHeight = '';
-          }
-          function finish() {
-            if (generation !== myGeneration) return;
-            visible = open; paint();
-            nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
-            menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
-            clearMenuInline();
             staggerTargets.forEach(function (item) {
               item.style.opacity = '';
               item.style.transform = '';
             });
-            if (!open) {
-              groups.forEach(function (group) { group.inert = false; });
-              unpinHeader();
-            }
+          }
+          function finish() {
+            if (generation !== myGeneration) return;
+            visible = open; paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
+            nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
+            menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
+            clearInline();
+            if (!open) groups.forEach(function (group) { group.inert = false; });
           }
           if (instant || reduce.matches || !mobile.matches || !duration) {
             finish();
+            return;
           }
-          else {
-            // Tablet/mobile: .nav--menu grows height 0 → 100dvh, then children stagger in.
-            var liveHeight = wasVisible ? getComputedStyle(menu).height : heightClosed;
-            var fromHeight = (!liveHeight || liveHeight === '0px' || liveHeight === 'auto')
-              ? (wasVisible ? heightOpen : heightClosed)
-              : liveHeight;
-            if (open && !wasVisible) {
-              menu.style.minHeight = '0px';
-              menu.style.height = heightClosed;
-              menu.style.overflow = 'hidden';
-              staggerTargets.forEach(function (item) {
-                item.style.opacity = '0';
-                item.style.transform = 'translateY(1.25rem)';
-              });
-              void menu.offsetHeight;
-            } else {
-              menu.style.minHeight = '0px';
-              menu.style.overflow = 'hidden';
-              if (!menu.style.height) menu.style.height = fromHeight;
-            }
-            var heightDuration = open ? duration : duration * 0.75;
-            var heightDelay = open ? 0 : Math.min(180, staggerTargets.length * 30 + 40);
-            var menuAnimation = animate(menu, [
-              {height: fromHeight},
-              {height: open ? heightOpen : heightClosed}
-            ], {
-              duration: heightDuration,
-              delay: heightDelay,
+          var liveHeight = wasVisible ? getComputedStyle(menu).height : heightClosed;
+          var fromHeight = (!liveHeight || liveHeight === 'auto')
+            ? (wasVisible ? heightOpen : heightClosed)
+            : liveHeight;
+          menu.style.minHeight = '0px';
+          menu.style.overflow = 'hidden';
+          if (open && !wasVisible) {
+            menu.style.height = heightClosed;
+            staggerTargets.forEach(function (item) {
+              item.style.opacity = '0';
+              item.style.transform = 'translateY(1.25rem)';
+            });
+            void menu.offsetHeight;
+            fromHeight = heightClosed;
+          } else if (!menu.style.height) {
+            menu.style.height = fromHeight;
+          }
+          var heightDelay = open ? 0 : Math.min(160, staggerTargets.length * 28 + 40);
+          var menuAnimation = animate(menu, [
+            {height: fromHeight},
+            {height: open ? heightOpen : heightClosed}
+          ], {
+            duration: open ? duration : duration * 0.75,
+            delay: heightDelay,
+            fill: 'both',
+            easing: 'cubic-bezier(0.76, 0, 0.24, 1)'
+          });
+          staggerTargets.forEach(function (item, i) {
+            var animation = animate(item, [starts[i], {
+              opacity: open ? 1 : 0,
+              transform: open ? 'translateY(0rem)' : 'translateY(-0.35rem)'
+            }], {
+              duration: duration * (open ? 0.55 : 0.32),
+              delay: open ? duration * 0.4 + i * 55 : i * 28,
               fill: 'both',
-              easing: 'cubic-bezier(0.76, 0, 0.24, 1)'
+              easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
             });
-            staggerTargets.forEach(function (item, i) {
-              var animation = animate(item, [starts[i], {
-                opacity: open ? 1 : 0,
-                transform: open ? 'translateY(0rem)' : 'translateY(-0.4rem)'
-              }], {
-                duration: duration * (open ? 0.55 : 0.35),
-                delay: open ? duration * 0.42 + i * 60 : i * 28,
-                fill: 'both',
-                easing: 'cubic-bezier(0.16, 1, 0.3, 1)'
-              });
-              if (animation) menuAnimations.push(animation);
-            });
-            if (menuAnimation) {
-              menuAnimations.push(menuAnimation);
-              var oldFinish = menuAnimation.onfinish;
-              menuAnimation.onfinish = function () { if (oldFinish) oldFinish(); finish(); };
-            } else finish();
-          }
+            if (animation) menuAnimations.push(animation);
+          });
+          if (menuAnimation) {
+            menuAnimations.push(menuAnimation);
+            var oldFinish = menuAnimation.onfinish;
+            menuAnimation.onfinish = function () { if (oldFinish) oldFinish(); finish(); };
+          } else finish();
           if (open) {
             var first = links().find(function (el) { return el !== trigger; });
             if (first) first.focus({preventScroll: true});
           }
         }
-        nav.setAttribute('data-menu-open', 'false'); nav.setAttribute('data-ki-menu-state', 'closed');
-        trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-label', 'Open navigation');
-        drawIcon(0); paint(); scrollState();
+        nav.setAttribute('data-menu-open', 'false');
+        nav.setAttribute('data-ki-menu-state', 'closed');
+        trigger.setAttribute('aria-expanded', 'false');
+        trigger.setAttribute('aria-label', 'Open navigation');
+        paint(); scrollState();
         window.addEventListener('scroll', requestScroll, {passive: true});
         trigger.addEventListener('click', function () { setOpen(!open, true); });
         menu.addEventListener('click', function (event) {
           var link = event.target.closest('a[href]');
           if (!link) return;
           if (open) setOpen(false, true);
-          // Native scroll-margin on sections keeps anchors below the fixed header.
-          // Handle same-page menu links before Webflow's document-level handler.
           var url;
           try { url = new URL(link.href, window.location.href); } catch (_) { return; }
           if (url.origin !== window.location.origin || url.pathname !== window.location.pathname || !url.hash || url.hash === '#') return;
@@ -1274,7 +1178,9 @@
           if (!mobile.matches) setOpen(false, false, true);
           scrollState();
         });
-        reduce.addEventListener('change', function () { if (reduce.matches) { setIcon(open,true); if (visible) setOpen(open,false,true); } });
+        reduce.addEventListener('change', function () {
+          if (reduce.matches && visible) setOpen(open, false, true);
+        });
         window.addEventListener('pagehide', function () { setOpen(false, false, true); });
       });
     }
