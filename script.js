@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.40. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.41. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.40';
+    var VERSION = '1.5.41';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -13,7 +13,7 @@
       duration: 1, delay: 0, stagger: 0.0625, distance: 1.5,
       start: 88, buttonDuration: 0.545, footerDuration: 1.05,
       navDuration: 1, navDelay: 0.1, navStagger: 0.0625,
-      footerStagger: 0.12, menuDuration: 0.85, menuIconDuration: 0.5, loaderDuration: 1.6, loaderExit: 0.35, loaderScale: 0.2, loaderTimeout: 8, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      footerStagger: 0.12, menuDuration: 0.9, menuIconDuration: 0.5, loaderDuration: 1.6, loaderExit: 0.35, loaderScale: 0.2, loaderTimeout: 8, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       /* OH Architecture process parallax: ±200px scrub, desktop ≥768px. */
       parallaxDistance: 200, parallaxSmoothness: 0, debug: false
     };
@@ -1049,16 +1049,17 @@
           paintNavInk(scrolled);
         }
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
-        // OH-style reveal: keep the panel rendered (Webflow uses display:none when
-        // closed, which kills clip-path interpolation). Clip with inset() instead.
-        var clipClosed = 'inset(0% 0% 100% 0%)';
-        var clipOpen = 'inset(0% 0% 0% 0%)';
+        // OH-style top→bottom reveal. Animate a numeric bottom inset — browsers
+        // serialize inset() inconsistently, so GSAP string tweening snaps.
+        var clipProxy = { bottom: 100 };
         var shellProps = ['display', 'position', 'inset', 'width', 'height', 'max-height', 'pointer-events', 'z-index'];
         function killMenuTimeline() {
           if (menuTimeline && typeof menuTimeline.kill === 'function') menuTimeline.kill();
           menuTimeline = null;
         }
-        function applyClip(path) {
+        function applyClipBottom(bottom) {
+          clipProxy.bottom = bottom;
+          var path = 'inset(0px 0px ' + bottom + '% 0px)';
           menu.style.webkitClipPath = path;
           menu.style.clipPath = path;
         }
@@ -1072,8 +1073,7 @@
             clearClip();
             return;
           }
-          // Keep a full-viewport panel always painted so GSAP can interpolate clip-path.
-          // Clip itself is owned by applyClip / the timeline — not by armShell.
+          // Keep a full-viewport panel painted so clip-path can reveal (Webflow uses display:none).
           menu.style.setProperty('display', 'flex', 'important');
           menu.style.setProperty('position', 'fixed', 'important');
           menu.style.setProperty('inset', '0px', 'important');
@@ -1084,10 +1084,10 @@
           menu.style.zIndex = active ? '2' : '0';
         }
         function hideStagger(gsapApi) {
-          if (gsapApi) gsapApi.set(staggerTargets, {opacity: 0, y: 36});
+          if (gsapApi) gsapApi.set(staggerTargets, {opacity: 0, y: 40});
           else staggerTargets.forEach(function (item) {
             item.style.opacity = '0';
-            item.style.transform = 'translateY(2.25rem)';
+            item.style.transform = 'translateY(2.5rem)';
           });
         }
         function clearStagger(gsapApi) {
@@ -1121,7 +1121,7 @@
             paintLogo(nav.classList.contains('is--scrolled'));
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
             armShell(open);
-            applyClip(open ? clipOpen : clipClosed);
+            applyClipBottom(open ? 0 : 100);
             if (open) clearStagger(gsapApi);
             else {
               hideStagger(gsapApi);
@@ -1147,49 +1147,47 @@
           if (open) {
             hideStagger(gsapApi);
             armShell(true);
-            applyClip(clipClosed);
+            applyClipBottom(100);
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
-            if (gsapApi.set) gsapApi.set(menu, {clipPath: clipClosed, webkitClipPath: clipClosed});
             void menu.offsetHeight;
             menuTimeline = gsapApi.timeline({onComplete: finish});
-            menuTimeline.to(menu, {
-              clipPath: clipOpen,
-              webkitClipPath: clipOpen,
+            menuTimeline.to(clipProxy, {
+              bottom: 0,
               duration: duration,
-              ease: 'power3.inOut'
+              ease: 'power3.inOut',
+              onUpdate: function () { applyClipBottom(clipProxy.bottom); }
             }, 0);
             if (staggerTargets.length) {
               menuTimeline.to(staggerTargets, {
                 opacity: 1,
                 y: 0,
-                duration: duration * 0.5,
-                stagger: 0.06,
+                duration: duration * 0.55,
+                stagger: 0.07,
                 ease: 'power3.out'
-              }, duration * 0.42);
+              }, duration * 0.45);
             }
           } else {
             armShell(true);
-            applyClip(clipOpen);
+            applyClipBottom(clipProxy.bottom > 0 ? clipProxy.bottom : 0);
             paint();
             paintLogo(nav.classList.contains('is--scrolled'));
-            if (gsapApi.set) gsapApi.set(menu, {clipPath: clipOpen, webkitClipPath: clipOpen});
             menuTimeline = gsapApi.timeline({onComplete: finish});
             if (staggerTargets.length) {
               menuTimeline.to(staggerTargets, {
                 opacity: 0,
                 y: -18,
-                duration: duration * 0.28,
+                duration: duration * 0.3,
                 stagger: 0.03,
                 ease: 'power2.in'
               }, 0);
             }
-            menuTimeline.to(menu, {
-              clipPath: clipClosed,
-              webkitClipPath: clipClosed,
-              duration: duration * 0.72,
-              ease: 'power3.inOut'
-            }, staggerTargets.length ? duration * 0.1 : 0);
+            menuTimeline.to(clipProxy, {
+              bottom: 100,
+              duration: duration * 0.75,
+              ease: 'power3.inOut',
+              onUpdate: function () { applyClipBottom(clipProxy.bottom); }
+            }, staggerTargets.length ? duration * 0.12 : 0);
           }
         }
         nav.setAttribute('data-menu-open', 'false');
@@ -1204,7 +1202,7 @@
             return;
           }
           armShell(open);
-          applyClip(open ? clipOpen : clipClosed);
+          applyClipBottom(open ? 0 : 100);
           if (!open) hideStagger(window.gsap);
           else clearStagger(window.gsap);
         }
