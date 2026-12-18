@@ -1,4 +1,4 @@
-/* Kitown — Home runtime, v1.5.4.
+/* Kitown — Home runtime, v1.5.5.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
    Editorial big/small images crossfade on click (BBF projects-style opacity).
@@ -6,7 +6,7 @@
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.4';
+    var VERSION = '1.5.5';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -189,11 +189,59 @@
       state.root.scrollTo({left:state.positions[index],behavior:reduce.matches || instant ? 'auto' : 'smooth'});
       if (state.fallbackUpdate) state.fallbackUpdate();
     }
+    function bindBullet(state, bullet, index) {
+      bullet.setAttribute('role', 'button');
+      bullet.setAttribute('tabindex', '0');
+      bullet.setAttribute('data-ki-pagination-item', '');
+      if (!bullet.querySelector('[data-ki-pagination-dot],.pagination--dot')) {
+        var dot = document.createElement('div');
+        dot.className = 'pagination--dot';
+        dot.setAttribute('aria-hidden', 'true');
+        dot.setAttribute('data-ki-pagination-dot', '');
+        bullet.appendChild(dot);
+      }
+      bullet.addEventListener('click', function () { if (!bullet.hidden) select(state, index); });
+      bullet.addEventListener('keydown', function (event) {
+        if (!bullet.hidden && (event.key === 'Enter' || event.key === ' ')) {
+          event.preventDefault();
+          select(state, index);
+        }
+      });
+    }
+    function syncPagination(state) {
+      var host = state.outer.querySelector('[data-ki-pagination]');
+      if (!host) return;
+      // One bullet per snap stop (slidesPerView:auto can show several cards at once).
+      var needed = Math.max((state.positions && state.positions.length) || 0, 1);
+      if (needed === 1 && state.slides.length > 1) needed = state.slides.length;
+      var bullets = Array.from(host.querySelectorAll('[data-ki-pagination-item]'));
+      var template = bullets[0];
+      while (bullets.length < needed && template) {
+        var clone = template.cloneNode(true);
+        clone.classList.remove('is--active');
+        clone.removeAttribute('aria-current');
+        clone.hidden = false;
+        host.appendChild(clone);
+        bullets.push(clone);
+      }
+      state.bullets = bullets;
+      bullets.forEach(function (bullet, index) {
+        if (bullet.getAttribute('data-ki-pagination-bound') === 'true') return;
+        bullet.setAttribute('data-ki-pagination-bound', 'true');
+        bindBullet(state, bullet, index);
+      });
+    }
     function initSliders() {
       document.querySelectorAll('[data-ki-slider]').forEach(function (outer) {
         if (outer.closest('[data-ki-motion="off"]') || editing()) return;
         var known = sliders.get(outer);
-        if (known) { initSwiper(known); moved(known); return; }
+        if (known) {
+          known.slides = Array.from(known.root.querySelectorAll('[data-ki-slide]'));
+          initSwiper(known);
+          syncPagination(known);
+          moved(known);
+          return;
+        }
         var root = outer.querySelector('[data-ki-swiper]');
         if (!root) return;
         var slides = Array.from(root.querySelectorAll('[data-ki-slide]'));
@@ -221,15 +269,9 @@
           event.preventDefault(); select(state, index);
           if (event.target.matches('[data-ki-pagination-item]') && state.bullets[state.index]) state.bullets[state.index].focus();
         });
-        state.bullets.forEach(function (bullet, index) {
-          // The four editable DIV controls from Webflow remain the controls.
-          bullet.setAttribute('role', 'button'); bullet.setAttribute('tabindex', '0');
-          bullet.addEventListener('click', function () { if (!bullet.hidden) select(state, index); });
-          bullet.addEventListener('keydown', function (event) {
-            if (!bullet.hidden && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); select(state, index); }
-          });
-        });
+        syncPagination(state);
         initSwiper(state);
+        syncPagination(state);
         if ('IntersectionObserver' in window) {
           state.observer = new IntersectionObserver(function (entries) {
             entries.forEach(function (entry) { if (entry.isIntersecting) animateSlide(state, slides.indexOf(entry.target)); });
