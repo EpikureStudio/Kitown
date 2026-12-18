@@ -1,0 +1,39 @@
+---
+description: Pin Kitown Webflow MCP to this repo’s project-scoped server only
+alwaysApply: true
+---
+
+# Webflow MCP — Kitown only
+
+Use **only** the project MCP server `webflow-kitown` for all Webflow work in this repo.
+
+## Pinned site
+
+| Field | Value |
+|-------|-------|
+| MCP server | `webflow-kitown` |
+| Site display name | Kitown |
+| Short name / subdomain | `kitown` |
+| Site ID | `6b2222d13ac88300bcc5aa1e` |
+| Staging | https://kitown.webflow.io |
+| Live | https://kitown.fr , https://www.kitown.fr |
+| Custom code host | Cloudflare Pages (`https://kitown.pages.dev`) |
+
+## Hard rules
+
+- **Never** use `plugin-webflow-webflow` or any other repo’s Webflow MCP connection.
+- If `webflow-kitown` is missing, unauthenticated, or shows **0 tools**, ask the user to fix/authenticate it — **do not fall back** to another Webflow MCP.
+- Do not publish, edit CMS, or change Designer content until site access has been verified via this project MCP (list sites → intended site/workspace only).
+- After every substantive edit: **commit**, **push** (Cloudflare Pages deploy via `kitown.pages.dev`), and **publish Webflow** to the staging subdomain when Designer/custom-code changed.
+
+## Troubleshooting (green but 0 tools)
+
+If `webflow-kitown` is green but shows 0 tools:
+
+1. Disable the Webflow plugin MCP (`plugin-webflow-webflow`) in this workspace
+2. Logout/clear auth on `webflow-kitown`
+3. Authenticate again
+4. In OAuth, select the correct workspace and CHECK this site (greyed-out = not owner/admin → will stay at 0 tools)
+5. Confirm UI shows ~37 tools, not 0
+
+Healthy log signal: `auth=valid` (not `auth=unknown`)

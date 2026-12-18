@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "webflow-kitown": {
+      "url": "https://mcp.webflow.com/mcp"
+    }
+  }
+}

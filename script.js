@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.3.6. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.3.7. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link
    and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
    (function () {
     'use strict';
-    var VERSION = '1.3.6';
+    var VERSION = '1.3.7';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -30,15 +30,31 @@
     var errors = [];
     var introQueue = [], loaderState = null, loaderDone = false, loaderWatchdog = 0;
     var introPrepared = false, introStarted = false, introAborted = false;
+    var LOADER_SEEN_KEY = 'kitown-loader-seen';
+    function isHomePage() {
+      var path = (window.location.pathname || '/').replace(/\/+$/, '') || '/';
+      return path === '/' || /\/index\.html$/i.test(path);
+    }
+    function hasSeenLoader() {
+      try { return sessionStorage.getItem(LOADER_SEEN_KEY) === '1'; }
+      catch (error) { return false; }
+    }
+    function markLoaderSeen() {
+      try { sessionStorage.setItem(LOADER_SEEN_KEY, '1'); }
+      catch (error) {}
+    }
     var introAllowed = !editing() && !reduce.matches;
-    var loaderAllowed = introAllowed && !window.location.hash;
+    // Full-screen loader only on the homepage, once per browser tab session.
+    var loaderAllowed = introAllowed && !window.location.hash && isHomePage() && !hasSeenLoader();
     // This same external file can run in head; no inline bootstrap is needed.
     if (introAllowed) {
       document.documentElement.setAttribute('data-intro-state','pending');
       loaderWatchdog = setTimeout(function () { abortIntro(); finishLoader(); }, config.loaderTimeout * 1000);
     } else introAborted = true;
-    if (loaderAllowed) document.documentElement.setAttribute('data-loading-state','pending');
-    else loaderDone = true;
+    if (loaderAllowed) {
+      document.documentElement.setAttribute('data-loading-state','pending');
+      markLoaderSeen();
+    } else loaderDone = true;
     var q = function (scope, selector) {
       var list = Array.from(scope.querySelectorAll(selector));
       if (scope.nodeType === 1 && scope.matches(selector)) list.unshift(scope);
