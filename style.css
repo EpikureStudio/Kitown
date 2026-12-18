@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.34. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.35. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -139,14 +139,14 @@
 
    /* Menu / Close roulette (OH-style vertical roll). */
    .menu--label-mask {
-     display:inline-block; overflow:hidden; vertical-align:top; line-height:1em; height:1em;
+     display:inline-block; overflow:clip; vertical-align:top; line-height:1em; height:1em;
    }
    .menu--label-track {
      display:flex; flex-flow:column; align-items:flex-end;
      will-change:transform;
-     transition:transform .545s cubic-bezier(.16,1,.3,1);
+     transition:transform .55s cubic-bezier(.16,1,.3,1);
    }
-   .menu--label-track span { display:block; line-height:1em; white-space:nowrap; }
+   .menu--label-track span { display:block; line-height:1em; height:1em; white-space:nowrap; }
    .menu--trigger.is--open .menu--label-track,
    [data-menu-open="true"] .menu--trigger .menu--label-track {
      transform:translateY(-1em);
@@ -155,7 +155,7 @@
      .menu--label-track { transition:none; }
    }
 
-   /* Tablet / mobile open menu — height reveal + native Webflow content. */
+   /* Tablet / mobile — OH-style clip-path reveal (panel always 100dvh). */
    @media screen and (max-width:61.9375rem) {
      .navbar[data-ki-nav] {
        z-index:1000;
@@ -180,6 +180,7 @@
      .navbar[data-ki-nav] .menu--trigger {
        z-index:5; width:auto; min-width:0; height:auto;
        padding:0; font-size:.875rem; font-weight:500; line-height:1em;
+       overflow:hidden;
      }
      .navbar[data-ki-nav].is--scrolled:not([data-menu-open="true"]) .menu--trigger { color:#083a42; }
      .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger,
@@ -196,16 +197,20 @@
      .navbar[data-ki-nav] .navbar--bg { display:none !important; }
      .navbar[data-ki-nav] .nav--menu {
        display:flex !important; flex-flow:column; align-items:flex-start; justify-content:flex-start;
-       position:fixed; top:0; left:0; right:0; z-index:2;
-       width:100%; height:0; min-height:0 !important;
+       position:fixed !important; inset:0 !important; z-index:2;
+       width:100% !important; height:100vh !important; height:100dvh !important;
+       min-height:100dvh !important; max-height:none !important;
        overflow:hidden;
        background:#083a42 !important;
        color:#fff;
+       pointer-events:none;
+       -webkit-clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
+       clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
        -webkit-transform:translateZ(0); transform:translateZ(0); isolation:isolate;
      }
      .navbar[data-ki-nav] .nav--menu.is--open,
      .navbar[data-ki-nav].is--menu-visible .nav--menu {
-       height:100vh; height:100dvh;
+       pointer-events:auto;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
