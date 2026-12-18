@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.8. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.9. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -81,12 +81,29 @@
    .counter--measure { visibility:hidden; }
    .counter--visual { position:absolute; inset:0rem; pointer-events:none; }
    /* Keep navbar fixed to match Webflow (.navbar { position:fixed }).
-      is--scrolled colour still applies on tablet/mobile via script.js. */
+      After 200px scroll: Lightship-style frosted light bar + dark ink. */
    .navbar[data-ki-nav] {
      position:fixed; top:0; left:0; right:0;
-     transition:background-color .4s ease,box-shadow .4s ease;
+     transition:
+       background-color .4s ease,
+       color .4s ease,
+       box-shadow .4s ease,
+       backdrop-filter .4s ease,
+       -webkit-backdrop-filter .4s ease;
    }
-   [data-ki-nav].is--scrolled { box-shadow:0rem .0625rem 0rem rgba(255,255,255,.08); }
+   .navbar[data-ki-nav].is--scrolled {
+     background-color:rgba(255,255,255,.92);
+     color:#083a42;
+     -webkit-backdrop-filter:blur(1.25rem);
+     backdrop-filter:blur(1.25rem);
+     box-shadow:0rem .0625rem 0rem rgba(8,58,66,.08);
+   }
+   .navbar[data-ki-nav].is--scrolled .btn {
+     color:#083a42;
+   }
+   .navbar[data-ki-nav].is--scrolled .btn_circle {
+     border-color:currentColor;
+   }
    [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
    [data-ki-nav] .menu--to-open,[data-ki-nav] .menu--to-close { pointer-events:none; }
    [data-ki-nav] .nav--menu { overscroll-behavior:contain; }

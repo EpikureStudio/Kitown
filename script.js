@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.8. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.9. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.8';
+    var VERSION = '1.5.9';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -894,12 +894,45 @@
           nav.removeAttribute('aria-modal');
           inerted.forEach(function (entry) { entry[0].inert = entry[1]; }); inerted = [];
         }
+        function paintLogo(scrolled) {
+          var logo = nav.querySelector('.logo--image');
+          if (!logo) return;
+          // Dark variant already uses the teal mark; only swap the white hero logo.
+          if (/\bw-variant-c1d23e2d-aaa6-3270-f49f-440cbad5110c\b/.test(nav.className)) return;
+          if (!logo.getAttribute('data-ki-logo-white')) {
+            var whiteSrc = logo.getAttribute('src') || '';
+            var whiteSrcset = logo.getAttribute('srcset') || '';
+            if (whiteSrc.indexOf('logo-white') === -1) return;
+            logo.setAttribute('data-ki-logo-white', whiteSrc);
+            logo.setAttribute('data-ki-logo-white-srcset', whiteSrcset);
+            logo.setAttribute('data-ki-logo-teal', whiteSrc
+              .replace(/kitown-logo-white/g, 'kitown-logo-teal')
+              .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e'));
+            logo.setAttribute('data-ki-logo-teal-srcset', whiteSrcset
+              .replace(/kitown-logo-white/g, 'kitown-logo-teal')
+              .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e'));
+          }
+          var useTeal = scrolled;
+          var src = logo.getAttribute(useTeal ? 'data-ki-logo-teal' : 'data-ki-logo-white');
+          var srcset = logo.getAttribute(useTeal ? 'data-ki-logo-teal-srcset' : 'data-ki-logo-white-srcset');
+          if (src) logo.setAttribute('src', src);
+          if (srcset) logo.setAttribute('srcset', srcset);
+        }
+        function paintNavInk() {
+          var ink = window.getComputedStyle(nav).color || 'currentColor';
+          nav.querySelectorAll('[data-ki-button-icon]').forEach(function (icon) {
+            icon.style.setProperty('--ki-indicator-ink', ink);
+            icon.style.borderColor = ink;
+          });
+        }
         function scrollState() {
           scrollFrame = 0;
-          var rootSize = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
-          var scrolled = mobile.matches && window.scrollY > number(nav, 'nav-threshold', 2, 0, 20) * rootSize;
+          // Lightship-style chrome after 200px on every breakpoint.
+          var scrolled = window.scrollY > number(nav, 'data-nav-threshold', 200, 0, 4000);
           nav.classList.toggle('is--scrolled', scrolled);
           nav.setAttribute('data-ki-scrolled', String(scrolled));
+          paintLogo(scrolled);
+          paintNavInk();
         }
         function requestScroll() { if (!scrollFrame) scrollFrame = requestAnimationFrame(scrollState); }
         function setOpen(value, restoreFocus, instant) {
