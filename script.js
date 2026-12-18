@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.37. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.38. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.37';
+    var VERSION = '1.5.38';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -954,10 +954,6 @@
         var staggerTargets = Array.from(menu.querySelectorAll(
           '.nav--menu--left > .button--wrapper,.nav--menu--right > .btn,.nav--menu--right > .button--wrapper,.nav--menu-links > .button--wrapper,.nav--menu-links > .footer--social'
         ));
-        // OH Architecture: full-viewport panel revealed via clip-path, not height.
-        var clipClosed = 'polygon(0% 0%, 100% 0%, 100% 0%, 0% 0%)';
-        var clipOpen = 'polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%)';
-
         // Build Menu / Close roulette from the authored trigger label.
         (function setupLabelRoll() {
           if (trigger.querySelector('[data-ki-menu-label]')) return;
@@ -1057,9 +1053,29 @@
           if (menuTimeline && typeof menuTimeline.kill === 'function') menuTimeline.kill();
           menuTimeline = null;
         }
-        function applyClip(path) {
-          menu.style.webkitClipPath = path;
-          menu.style.clipPath = path;
+        function menuFullHeight() {
+          return Math.round(window.visualViewport && window.visualViewport.height
+            ? window.visualViewport.height
+            : window.innerHeight) + 'px';
+        }
+        function resetMenuInline() {
+          menu.style.height = '';
+          menu.style.overflow = '';
+          menu.style.minHeight = '';
+        }
+        function hideStagger(gsapApi) {
+          if (gsapApi) gsapApi.set(staggerTargets, {opacity: 0, y: 36});
+          else staggerTargets.forEach(function (item) {
+            item.style.opacity = '0';
+            item.style.transform = 'translateY(2.25rem)';
+          });
+        }
+        function clearStagger(gsapApi) {
+          if (gsapApi) gsapApi.set(staggerTargets, {clearProps: 'opacity,transform,y'});
+          else staggerTargets.forEach(function (item) {
+            item.style.opacity = '';
+            item.style.transform = '';
+          });
         }
         function setOpen(value, restoreFocus, instant) {
           value = Boolean(value && mobile.matches);
@@ -1077,8 +1093,6 @@
             if (restoreFocus) trigger.focus({preventScroll: true});
           }
           groups.forEach(function (group) { group.inert = !open; });
-          paint();
-          paintLogo(nav.classList.contains('is--scrolled'));
           var duration = number(nav, 'menu-duration', config.menuDuration, 0, 2);
 
           function finish() {
@@ -1086,46 +1100,38 @@
             visible = open; paint();
             paintLogo(nav.classList.contains('is--scrolled'));
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
-            // Drop clip when open so Webflow overflow/layout own the panel.
-            if (open) {
-              menu.style.webkitClipPath = '';
-              menu.style.clipPath = '';
-            } else {
-              applyClip(clipClosed);
-            }
-            if (gsapApi) {
-              gsapApi.set(staggerTargets, open
-                ? {clearProps: 'opacity,transform,y'}
-                : {opacity: 0, y: 28});
-            } else {
-              staggerTargets.forEach(function (item) {
-                item.style.opacity = open ? '' : '0';
-                item.style.transform = open ? '' : 'translateY(1.75rem)';
-              });
-            }
+            resetMenuInline();
+            if (open) clearStagger(gsapApi); else hideStagger(gsapApi);
             if (!open) groups.forEach(function (group) { group.inert = !mobile.matches; });
             menuTimeline = null;
           }
 
           if (instant || reduce.matches || !mobile.matches || !duration) {
-            applyClip(open ? clipOpen : clipClosed);
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
             finish();
             return;
           }
 
           if (!gsapApi || typeof gsapApi.timeline !== 'function') {
-            applyClip(open ? clipOpen : clipClosed);
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
             finish();
             return;
           }
 
           if (open) {
-            gsapApi.set(menu, {clipPath: clipClosed, webkitClipPath: clipClosed});
-            gsapApi.set(staggerTargets, {opacity: 0, y: 36});
+            // Pin height 0 before Webflow .is--open applies 100dvh, then grow.
+            hideStagger(gsapApi);
+            menu.style.minHeight = '0px';
+            menu.style.overflow = 'hidden';
+            menu.style.height = '0px';
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
+            void menu.offsetHeight;
             menuTimeline = gsapApi.timeline({onComplete: finish});
-            menuTimeline.to(menu, {
-              clipPath: clipOpen,
-              webkitClipPath: clipOpen,
+            menuTimeline.fromTo(menu, {height: 0}, {
+              height: menuFullHeight(),
               duration: duration,
               ease: 'power3.inOut'
             }, 0);
@@ -1133,28 +1139,33 @@
               menuTimeline.to(staggerTargets, {
                 opacity: 1,
                 y: 0,
-                duration: duration * 0.55,
-                stagger: 0.055,
+                duration: duration * 0.5,
+                stagger: 0.06,
                 ease: 'power3.out'
-              }, duration * 0.38);
+              }, duration * 0.42);
             }
           } else {
+            var fromHeight = menu.getBoundingClientRect().height || window.innerHeight;
+            menu.style.minHeight = '0px';
+            menu.style.overflow = 'hidden';
+            menu.style.height = fromHeight + 'px';
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
             menuTimeline = gsapApi.timeline({onComplete: finish});
             if (staggerTargets.length) {
               menuTimeline.to(staggerTargets, {
                 opacity: 0,
-                y: -16,
+                y: -18,
                 duration: duration * 0.28,
                 stagger: 0.03,
                 ease: 'power2.in'
               }, 0);
             }
             menuTimeline.to(menu, {
-              clipPath: clipClosed,
-              webkitClipPath: clipClosed,
+              height: 0,
               duration: duration * 0.72,
               ease: 'power3.inOut'
-            }, staggerTargets.length ? duration * 0.12 : 0);
+            }, staggerTargets.length ? duration * 0.1 : 0);
           }
         }
         nav.setAttribute('data-menu-open', 'false');
@@ -1164,22 +1175,13 @@
         function syncMobileShell() {
           if (!mobile.matches) {
             killMenuTimeline();
-            menu.style.webkitClipPath = '';
-            menu.style.clipPath = '';
-            if (window.gsap) window.gsap.set(staggerTargets, {clearProps: 'opacity,transform,y'});
-            else staggerTargets.forEach(function (item) {
-              item.style.opacity = '';
-              item.style.transform = '';
-            });
+            resetMenuInline();
+            clearStagger(window.gsap);
             return;
           }
           if (!open) {
-            applyClip(clipClosed);
-            if (window.gsap) window.gsap.set(staggerTargets, {opacity: 0, y: 28});
-            else staggerTargets.forEach(function (item) {
-              item.style.opacity = '0';
-              item.style.transform = 'translateY(1.75rem)';
-            });
+            resetMenuInline();
+            hideStagger(window.gsap);
           }
         }
         syncMobileShell();
