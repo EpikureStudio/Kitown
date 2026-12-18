@@ -1,17 +1,18 @@
-/* Kitown — Home runtime, v1.4.0.
+/* Kitown — Home runtime, v1.5.0.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.4.0';
+    var VERSION = '1.5.0';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
     var config = Object.assign({sliderDuration: 650, sliderGap: 0.5,
+      parallaxDistance: 1.25, parallaxMobileDistance: 0.5, parallaxSmoothness: 0.18,
       processScale: 0.94, processTilt: 5, processShade: 0.16, processSmoothness: 0.14}, window.KitownHomeConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var desktop = window.matchMedia('(min-width: 62rem)');
-    var sliders = new Map(), processes = new Map(), figures = new WeakSet(), errors = [];
+    var sliders = new Map(), processes = new Map(), parallaxes = new Map(), figures = new WeakSet(), errors = [];
     var booted = false, queued = false, pendingScroll = 0;
     function motion() { return window.KitownMotion; }
     function editing() {
@@ -283,6 +284,61 @@
       });
       return busy;
     }
+    function resetParallax(state) {
+      state.enabled = false; state.current = 0; state.lastValue = null;
+      state.root.removeAttribute('data-ki-parallax-ready');
+      state.root.style.removeProperty('--ki-parallax-bleed');
+      state.image.style.removeProperty('--ki-parallax-y');
+    }
+    function updateParallax(state, elapsed, instant) {
+      if (!state.enabled || !state.root.isConnected || document.hidden ||
+          (motion() && motion().loading)) return false;
+      var bounds = state.root.getBoundingClientRect();
+      var progress = Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / (window.innerHeight + bounds.height)));
+      var target = (progress * 2 - 1) * state.range;
+      var visible = bounds.bottom >= 0 && bounds.top <= window.innerHeight;
+      var smoothness = number(state.root, 'data-parallax-smoothness', config.parallaxSmoothness, 0, 0.6);
+      var alpha = instant || !visible || !smoothness ? 1 : 1 - Math.exp(-elapsed / (smoothness * 1000));
+      state.current += (target - state.current) * alpha;
+      var busy = visible && Math.abs(target - state.current) >= 0.01;
+      if (!busy) state.current = target;
+      var value = (state.current / rem()).toFixed(5) + 'rem';
+      if (value !== state.lastValue) {
+        state.image.style.setProperty('--ki-parallax-y', value); state.lastValue = value;
+      }
+      return busy;
+    }
+    function measureParallax(state) {
+      if (document.hidden) return;
+      var previous = state.current, wasEnabled = state.enabled;
+      resetParallax(state);
+      if (reduce.matches || editing() || state.root.closest('[data-ki-motion="off"]')) return;
+      var bounds = state.root.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      var amplitude = desktop.matches ? config.parallaxDistance : config.parallaxMobileDistance;
+      var distance = number(state.root, 'data-parallax-distance', amplitude, 0, 4);
+      // The frame stays native. Overscan covers the whole motion range and a
+      // small rem-based safety margin, so the crop never exposes an empty edge.
+      state.range = Math.min(distance * rem(), bounds.height * (desktop.matches ? 0.1 : 0.06));
+      if (!state.range) return;
+      state.root.style.setProperty('--ki-parallax-bleed', (2 * (state.range / rem() + 0.0625)).toFixed(5) + 'rem');
+      state.root.setAttribute('data-ki-parallax-ready', 'true'); state.enabled = true;
+      if (wasEnabled) state.current = Math.max(-state.range, Math.min(state.range, previous));
+      if (updateParallax(state, 16, !wasEnabled)) onScroll();
+    }
+    function initParallaxes() {
+      document.querySelectorAll('[data-animation="parallax"]').forEach(function (root) {
+        if (parallaxes.has(root)) return;
+        var image = Array.from(root.children).find(function (child) { return child.tagName === 'IMG'; });
+        if (!image) return;
+        var state = {root: root, image: image, enabled: false, current: 0};
+        parallaxes.set(root, state); measureParallax(state);
+        if ('ResizeObserver' in window) {
+          state.observer = new ResizeObserver(function () { measureParallax(state); });
+          state.observer.observe(root);
+        }
+      });
+    }
     var lastFrame = 0;
     function scrollFrame(time) {
       pendingScroll = 0;
@@ -290,11 +346,13 @@
       lastFrame = time;
       var busy = false;
       processes.forEach(function (state) { if (updateProcess(state, elapsed, false)) busy = true; });
+      parallaxes.forEach(function (state) { if (updateParallax(state, elapsed, false)) busy = true; });
       if (busy) pendingScroll = requestAnimationFrame(scrollFrame); else lastFrame = 0;
     }
     function onScroll() { if (!pendingScroll) pendingScroll = requestAnimationFrame(scrollFrame); }
     function measureAll() {
       processes.forEach(function (state) { safely('process measurement', function () { measureProcess(state); updateProcess(state, 16, true); }); });
+      parallaxes.forEach(function (state) { safely('parallax measurement', function () { measureParallax(state); }); });
       sliders.forEach(function (state) {
         if (state.instance && !state.instance.destroyed) {
           state.instance.params.speed = speed(state); state.instance.params.spaceBetween = gap(state) * rem();
@@ -352,13 +410,20 @@
       processes.forEach(function (state, root) {
         if (!root.isConnected) { if (state.observer) state.observer.disconnect(); processes.delete(root); }
       });
+      parallaxes.forEach(function (state, root) {
+        if (!root.isConnected || state.image.parentElement !== root || root.getAttribute('data-animation') !== 'parallax') {
+          resetParallax(state); if (state.observer) state.observer.disconnect(); parallaxes.delete(root);
+        }
+      });
       safely('slider', initSliders); safely('process', initProcesses); safely('Key Figures',initFigures);
+      safely('image parallax', initParallaxes);
     }
     function boot() {
       if (booted) return; booted = true; refresh();
       window.addEventListener('scroll', onScroll, {passive: true});
       window.addEventListener('resize', measureAll, {passive: true});
       window.addEventListener('pageshow', function () { refresh(); measureAll(); });
+      document.addEventListener('visibilitychange', function () { if (!document.hidden) measureAll(); });
       reduce.addEventListener('change', measureAll); desktop.addEventListener('change', measureAll);
       document.querySelectorAll('script[src*="swiper"]').forEach(function (script) { script.addEventListener('load', refresh, {once: true}); });
       if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureAll);
@@ -366,7 +431,7 @@
         var mo = new MutationObserver(function (mutations) {
           var changed = mutations.some(function (mutation) {
             return Array.from(mutation.addedNodes).concat(Array.from(mutation.removedNodes)).some(function (node) {
-              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process],[data-ki-stat]') || node.querySelector('[data-ki-slider],[data-ki-process],[data-ki-stat]'));
+              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process],[data-ki-stat],[data-animation="parallax"]') || node.querySelector('[data-ki-slider],[data-ki-process],[data-ki-stat],[data-animation="parallax"]'));
             });
           });
           if (changed && !queued) { queued = true; requestAnimationFrame(function () { queued = false; refresh(); }); }
@@ -375,9 +440,11 @@
       }
     }
     document.addEventListener('kitown:motion-ready', refresh);
+    document.addEventListener('kitown:loading-complete', measureAll);
     document.addEventListener('kitown:refresh', function () { refresh(); measureAll(); });
     window.KitownHome = {version: VERSION, config: config, errors: errors, refresh: refresh,
-      get sliderCount() { return sliders.size; }, get processCount() { return processes.size; }};
+      get sliderCount() { return sliders.size; }, get processCount() { return processes.size; },
+      get parallaxCount() { return parallaxes.size; }};
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once: true});
     else boot();
   })();
