@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.46. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.47. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.46';
+    var VERSION = '1.5.47';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1011,27 +1011,50 @@
           inerted.forEach(function (entry) { entry[0].inert = entry[1]; }); inerted = [];
         }
         function paintLogo(scrolled) {
-          var logo = nav.querySelector('.logo--image');
+          var logo = nav.querySelector('.nav--brand .logo--image') || nav.querySelector('.logo--image');
           if (!logo) return;
-          if (/\bw-variant-c1d23e2d-aaa6-3270-f49f-440cbad5110c\b/.test(nav.className)) return;
-          if (!logo.getAttribute('data-ki-logo-white')) {
-            var whiteSrc = logo.getAttribute('src') || '';
-            var whiteSrcset = logo.getAttribute('srcset') || '';
-            if (whiteSrc.indexOf('logo-white') === -1) return;
+          if (!logo.getAttribute('data-ki-logo-white') || !logo.getAttribute('data-ki-logo-teal')) {
+            var currentSrc = logo.getAttribute('src') || '';
+            var currentSrcset = logo.getAttribute('srcset') || '';
+            var whiteSrc;
+            var whiteSrcset;
+            var tealSrc;
+            var tealSrcset;
+            if (currentSrc.indexOf('logo-white') !== -1) {
+              whiteSrc = currentSrc;
+              whiteSrcset = currentSrcset;
+              tealSrc = currentSrc
+                .replace(/kitown-logo-white/g, 'kitown-logo-teal')
+                .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e');
+              tealSrcset = currentSrcset
+                .replace(/kitown-logo-white/g, 'kitown-logo-teal')
+                .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e');
+            } else if (currentSrc.indexOf('logo-teal') !== -1) {
+              tealSrc = currentSrc;
+              tealSrcset = currentSrcset;
+              whiteSrc = currentSrc
+                .replace(/kitown-logo-teal/g, 'kitown-logo-white')
+                .replace(/6b2242eb84e663045b4e061e/g, '6b2242ebe7b618dfe46f16c4');
+              whiteSrcset = currentSrcset
+                .replace(/kitown-logo-teal/g, 'kitown-logo-white')
+                .replace(/6b2242eb84e663045b4e061e/g, '6b2242ebe7b618dfe46f16c4');
+            } else {
+              return;
+            }
             logo.setAttribute('data-ki-logo-white', whiteSrc);
             logo.setAttribute('data-ki-logo-white-srcset', whiteSrcset);
-            logo.setAttribute('data-ki-logo-teal', whiteSrc
-              .replace(/kitown-logo-white/g, 'kitown-logo-teal')
-              .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e'));
-            logo.setAttribute('data-ki-logo-teal-srcset', whiteSrcset
-              .replace(/kitown-logo-white/g, 'kitown-logo-teal')
-              .replace(/6b2242ebe7b618dfe46f16c4/g, '6b2242eb84e663045b4e061e'));
+            logo.setAttribute('data-ki-logo-teal', tealSrc);
+            logo.setAttribute('data-ki-logo-teal-srcset', tealSrcset);
           }
-          var useTeal = scrolled && !visible;
+          // Menu open → white. Closed Lightship (or scrolled default) → teal.
+          var isLightship = /\bw-variant-c1d23e2d-aaa6-3270-f49f-440cbad5110c\b/.test(nav.className);
+          var useTeal = !visible && (isLightship || scrolled);
           var src = logo.getAttribute(useTeal ? 'data-ki-logo-teal' : 'data-ki-logo-white');
           var srcset = logo.getAttribute(useTeal ? 'data-ki-logo-teal-srcset' : 'data-ki-logo-white-srcset');
-          if (src) logo.setAttribute('src', src);
-          if (srcset) logo.setAttribute('srcset', srcset);
+          if (src) {
+            logo.setAttribute('src', src);
+            logo.setAttribute('srcset', srcset || '');
+          }
         }
         function paintNavInk(scrolled) {
           var ink = visible
