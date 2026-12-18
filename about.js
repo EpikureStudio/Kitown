@@ -1,9 +1,10 @@
-/* Kitown — About runtime, v1.3.2.
+/* Kitown — About runtime, v1.3.3.
    Team portraits: infinite Swiper loop with arrows + pagination dots.
+   LinkedIn icons use URLs from the live kitown.fr team data (CMS field when bound).
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.2' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.3' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -74,6 +75,60 @@
   function originals(state) {
     return Array.from(state.track.querySelectorAll(':scope > .team--item')).filter(function (el) {
       return !el.classList.contains('swiper-slide-duplicate');
+    });
+  }
+
+  // Sourced from https://kitown.fr/ team SPA payload (Laetitia has no public LinkedIn there).
+  var LINKEDIN_BY_NAME = {
+    'alexandre morineau': 'https://www.linkedin.com/in/alexandre-morineau-177576375/',
+    'pierre rakotovao': 'https://www.linkedin.com/in/pierre-rakotovao-3a9001100/',
+    'yankel bensoussan': 'https://www.linkedin.com/in/yankel-bensoussan-14881940/',
+    'marine schermesser': 'https://www.linkedin.com/in/marine-schermesser-9651b4159/',
+    'hugo de la chapelle': 'https://www.linkedin.com/in/hugo-de-la-chapelle/'
+  };
+
+  var LINKEDIN_ICON =
+    '<svg preserveAspectRatio="xMidYMid meet" width="100%" height="100%" viewBox="0 0 16 16" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="team--linkedin-icon">' +
+    '<path d="M4 2H12C13.1046 2 14 2.89543 14 4V12C14 13.1046 13.1046 14 12 14H4C2.89543 14 2 13.1046 2 12V4C2 2.89543 2.89543 2 4 2Z" stroke-width="1.06667" stroke="currentColor"></path>' +
+    '<path d="M5.33333 7.33333V10.6667M5.33333 5.33333V5.34M8 10.6667V7.33333M8 8.66667C8 7.66667 8.66667 7.33333 9.33333 7.33333C10 7.33333 10.6667 7.66667 10.6667 8.66667V10.6667" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"></path>' +
+    '</svg>';
+
+  function normalizeName(value) {
+    return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
+  }
+
+  function linkedInUrlForCard(card) {
+    var existing = card.querySelector('[data-ki-team-linkedin], a.team--linkedin');
+    if (existing) {
+      var href = existing.getAttribute('href') || '';
+      if (/linkedin\.com/i.test(href)) return href;
+    }
+    var bound = card.getAttribute('data-ki-linkedin') ||
+      (card.querySelector('[data-ki-linkedin]') && card.querySelector('[data-ki-linkedin]').getAttribute('href'));
+    if (bound && /linkedin\.com/i.test(bound)) return bound;
+    var nameEl = card.querySelector('.is--team-name, .team--name');
+    var name = normalizeName(nameEl && nameEl.textContent);
+    return LINKEDIN_BY_NAME[name] || '';
+  }
+
+  function ensureLinkedInIcons(state) {
+    originals(state).forEach(function (item) {
+      var card = item.querySelector('.team--card') || item;
+      if (card.querySelector('[data-ki-team-linkedin]')) return;
+      var url = linkedInUrlForCard(card);
+      if (!url) return;
+      var meta = card.querySelector('.team--meta') || card;
+      var nameEl = card.querySelector('.is--team-name, .team--name');
+      var labelName = (nameEl && nameEl.textContent.trim()) || 'team member';
+      var link = document.createElement('a');
+      link.className = 'team--linkedin';
+      link.setAttribute('data-ki-team-linkedin', '');
+      link.setAttribute('href', url);
+      link.setAttribute('target', '_blank');
+      link.setAttribute('rel', 'noopener noreferrer');
+      link.setAttribute('aria-label', 'LinkedIn profile of ' + labelName);
+      link.innerHTML = LINKEDIN_ICON;
+      meta.appendChild(link);
     });
   }
 
@@ -351,6 +406,7 @@
     root.removeAttribute('data-ki-marquee-dragging');
     root.removeAttribute('data-ki-marquee-mode');
 
+    ensureLinkedInIcons(state);
     ensureControls(state);
     syncPagination(state);
 
@@ -423,7 +479,7 @@
   }
 
   window.KitownAbout = {
-    version: '1.3.2',
+    version: '1.3.3',
     config: config,
     refresh: refresh,
     destroy: destroy,
