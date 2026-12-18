@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.20. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.21. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.20';
+    var VERSION = '1.5.21';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -907,7 +907,29 @@
         paintBackground();
       });
     }
+    function normalizePath(path) {
+      var clean = String(path || '/').replace(/\/+$/, '');
+      return clean || '/';
+    }
+    function markNavCurrent(scope) {
+      var pagePath = normalizePath(window.location.pathname);
+      q(scope, '[data-ki-nav] .nav--menu--left a[href]').forEach(function (link) {
+        try {
+          var url = new URL(link.getAttribute('href'), window.location.href);
+          if (url.origin !== window.location.origin || url.hash) {
+            link.removeAttribute('aria-current');
+            return;
+          }
+          var linkPath = normalizePath(url.pathname);
+          if (linkPath === pagePath) link.setAttribute('aria-current', 'page');
+          else link.removeAttribute('aria-current');
+        } catch (_) {
+          link.removeAttribute('aria-current');
+        }
+      });
+    }
     function initNavigation(scope) {
+      markNavCurrent(scope);
       q(scope, '[data-ki-skip],.skip--link').forEach(function (link) {
         if (skips.has(link)) return;
         var target = document.getElementById((link.hash || '').slice(1));

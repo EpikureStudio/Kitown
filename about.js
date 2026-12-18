@@ -275,7 +275,7 @@
         state.cleanups.forEach(function (cleanup) { cleanup(); });
       });states.clear();
     }
-    window.KitownAbout={version:'1.1.1',config:config,refresh:refresh,destroy:destroy,
+    window.KitownAbout={version:'1.1.2',config:config,refresh:refresh,destroy:destroy,
       get marqueeCount(){return states.size;},get errors(){return errors.slice();}};
     function start(){if(started) return;started=true;refresh();}
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});else start();

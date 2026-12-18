@@ -1,4 +1,4 @@
-/* Kitown — About motion, v1.1.1. Load after style.css and native Webflow CSS.
+/* Kitown — About motion, v1.1.2. Load after style.css and native Webflow CSS.
    Layout, typography, spacing and breakpoints stay on native Webflow classes. */
    [data-animation="team-marquee"][data-ki-marquee-ready="true"] {
      overflow:hidden; scroll-snap-type:none; cursor:grab; touch-action:pan-y;
@@ -37,9 +37,6 @@
    }
    /* The existing shared navbar keeps its native Dark variant and button components.
       This page-specific state accounts for nested variant bindings unsupported by MCP. */
-   [data-ki-page="about"] [data-ki-nav] .nav--menu--left .button { opacity:.5; }
-   [data-ki-page="about"] [data-ki-nav] .nav--menu--left .button[href="/about"],
-   [data-ki-page="about"] [data-ki-nav] .nav--menu--left .button[aria-current="page"] { opacity:.95; }
    [data-ki-page="about"] [data-ki-nav] .nav--menu--right .button {
      background-color:var(--_colors---main,#083a42); color:var(--_colors---white,#fff);
    }
