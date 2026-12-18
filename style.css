@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.44. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.45. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -172,7 +172,7 @@
        width:max-content !important;
        height:auto !important;
        font-size:1.5rem !important;
-       font-weight:500;
+       font-weight:600 !important;
        line-height:1.5 !important;
        justify-content:flex-start !important;
      }
@@ -189,7 +189,7 @@
      .navbar[data-ki-nav].is--menu-visible .nav--menu--right .btn_text,
      .navbar[data-ki-nav].is--menu-visible .nav--menu--right [data-ki-link] {
        font-size:inherit !important;
-       font-weight:inherit !important;
+       font-weight:600 !important;
        letter-spacing:0 !important;
        text-transform:none !important;
        line-height:1.5 !important;
