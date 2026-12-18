@@ -1,4 +1,4 @@
-/* Kitown — Home motion, v1.5.5. Load after style.css and the existing Swiper CSS.
+/* Kitown — Home motion, v1.5.6. Load after style.css and the existing Swiper CSS.
    Background parallax CSS lives in style.css (OH Architecture scrub model).
    Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left).
    Editorial image swap is a BBF-style opacity crossfade.
@@ -97,9 +97,12 @@
   [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
     opacity:.3; background-color:#f2f4f4; color:#083a42; cursor:default; pointer-events:none;
   }
-  [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-mark,
+  /* Keep the copy parked off-canvas. transform:none stacked mark+copy and caused a double glyph. */
+  [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-mark {
+    transform:translateX(0%); transition:none;
+  }
   [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-copy {
-    transform:none;
+    transform:translateX(-120%); transition:none;
   }
   @media (hover:hover) and (pointer:fine) {
     [data-ki-slider] .portfolio--item:hover {
