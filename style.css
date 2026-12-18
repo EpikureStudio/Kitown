@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.30. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.31. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -172,15 +172,25 @@
      .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
        background-color:transparent; color:#fff;
      }
-    /* Panel stays behind; the reveal is .nav--menu height 0 → 100dvh. */
+    /* Solid teal scrim behind the height-reveal menu (keeps hero video covered). */
     .navbar[data-ki-nav] .navbar--bg {
       z-index:1;
-      display:none !important;
-      background-color:var(--_colors---main,#083a42) !important;
+      display:none;
+      background-color:#083a42 !important;
+      background-image:none !important;
+      opacity:1 !important;
     }
     .navbar[data-ki-nav] .navbar--bg.is--open,
     .navbar[data-ki-nav][data-menu-open="true"] .navbar--bg {
-      display:none !important;
+      display:block !important;
+      position:fixed !important;
+      inset:0 !important;
+      width:100% !important;
+      height:100dvh !important;
+      max-width:none !important;
+      background-color:#083a42 !important;
+      background-image:none !important;
+      opacity:1 !important;
     }
      .navbar[data-ki-nav][data-menu-open="true"] .container--nav {
        z-index:2; position:relative;
@@ -206,7 +216,9 @@
        overflow:hidden;
        grid-template-columns:none !important; grid-template-rows:none !important;
        gap:0 !important; color:#fff; text-align:left !important;
-       background-color:var(--_colors---main,#083a42) !important;
+       background-color:#083a42 !important;
+       background-image:none !important;
+       opacity:1 !important;
        transform-origin:top center;
      }
      /* Brand is a sibling of .nav--menu under .container--nav — keep the same inset. */
