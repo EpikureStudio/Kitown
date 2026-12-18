@@ -1,4 +1,4 @@
-/* Kitown — Contact states, v1.1.1. Layout remains on native Webflow classes.
+/* Kitown — Contact states, v1.1.2. Layout remains on native Webflow classes.
    Load after the shared style.css. */
 /* Contact ends with a form. Its footer must stay after the content instead of
    inheriting the overlap used below Home/About CTAs. Works with both the
@@ -1325,31 +1325,71 @@
        background-image: var(--iti-path-globe-2x);
      }
    }
-   /* Kitown phone controls. Layout stays on Webflow's editable form input. */
+   /* Kitown phone controls — align intl-tel-input with form styleguide. */
    .iti, .iti--container {
-     --iti-border-color:#e6eaea;
+     --iti-border-color:var(--_colors---gray-light,#e6eaea);
      --iti-hover-color:#f0f4f3;
-     --iti-dialcode-color:#747f80;
-     --iti-arrow-color:#083a42;
+     --iti-dialcode-color:var(--_colors---main,#083a42);
+     --iti-dropdown-bg:var(--_colors---white,#fff);
+     --iti-search-icon-color:#747f80;
+     --iti-arrow-color:var(--_colors---main,#083a42);
      --iti-spacer-horizontal:.75rem;
      --iti-mobile-popup-margin:1.25rem;
-     font-family:Manrope,sans-serif; font-size:.875rem; line-height:1.5; color:#083a42;
+     font-family:var(--_typography---body,Manrope,sans-serif);
+     font-size:.875rem; line-height:1.57143; color:var(--_colors---main,#083a42);
    }
    [data-ki-page="contact"] .form--field > .iti { display:block; width:100%; }
    [data-ki-page="contact"] .iti > .form--input { width:100%; }
-   .iti__selected-country { gap:.375rem; padding-right:.75rem; border-radius:.375rem; }
-   .iti .iti__selected-dial-code { margin:0rem; }
-   .iti__selected-country:focus-visible { outline:.125rem solid #083a42; outline-offset:.125rem; }
-   .iti__country { gap:.5rem; }
-   .iti__country-list .iti__flag, .iti__country-name { margin:0rem; }
-   .iti__dropdown-content { border-radius:.375rem; overflow:hidden; }
+   .iti__selected-country {
+     gap:.375rem; padding-right:.75rem; border-radius:.375rem;
+   }
+   .iti .iti__selected-dial-code {
+     margin:0; color:var(--_colors---main,#083a42); font-weight:500;
+   }
+   .iti__selected-country:focus-visible {
+     outline:.125rem solid var(--_colors---main,#083a42); outline-offset:.125rem;
+   }
+   .iti__country {
+     gap:.75rem; padding:.625rem .875rem; align-items:center;
+   }
+   .iti__country-list .iti__flag, .iti__country-name { margin:0; }
+   .iti__dial-code { color:#747f80; margin-left:auto; }
+   .iti__country.iti__highlight { background-color:var(--iti-hover-color); }
+   .iti__dropdown-content {
+     border-radius:.375rem; overflow:hidden;
+     border:var(--_sizes---border-1,.0625rem) solid var(--iti-border-color);
+     box-shadow:0 .5rem 1.5rem rgba(8,58,66,.12);
+     background:var(--iti-dropdown-bg);
+   }
+   .iti--inline-dropdown .iti__dropdown-content {
+     z-index:20; margin-top:.375rem; width:100%; left:0; right:0;
+   }
    .iti--container { z-index:10000; }
    .iti--inline-dropdown .iti__country-list { max-height:min(18rem,50svh); }
-   .iti__search-input { height:3rem; padding-top:.75rem; padding-bottom:.75rem; font:inherit; color:inherit; background:#fff; }
-   .iti__search-input:focus-visible { outline:.125rem solid #083a42; outline-offset:-.125rem; }
-   .iti__country-name { flex:1; }
-   .iti__search-clear:focus-visible { outline:.125rem solid #083a42; outline-offset:.125rem; }
-   .iti--fullscreen-popup.iti--container { padding-top:max(1.25rem,env(safe-area-inset-top)); padding-bottom:max(1.25rem,env(safe-area-inset-bottom)); }
+   .iti__search-input-wrapper {
+     padding:.5rem .5rem 0; border-bottom:var(--_sizes---border-1,.0625rem) solid var(--iti-border-color);
+   }
+   .iti__search-input {
+     height:2.75rem; margin-bottom:.5rem;
+     padding:.625rem 2.25rem .625rem 2.25rem;
+     border:var(--_sizes---border-1,.0625rem) solid var(--iti-border-color);
+     border-radius:.375rem; font:inherit; color:inherit; background:#fff;
+   }
+   .iti__search-input:focus,
+   .iti__search-input:focus-visible {
+     border-color:var(--_colors---main,#083a42);
+     outline:.125rem solid var(--_colors---main,#083a42);
+     outline-offset:-.0625rem;
+   }
+   .iti__search-input + .iti__country-list { border-top:0; }
+   .iti__country-name { flex:1; color:var(--_colors---main,#083a42); }
+   .iti__search-clear:focus-visible {
+     outline:.125rem solid var(--_colors---main,#083a42); outline-offset:.125rem;
+   }
+   .iti--fullscreen-popup.iti--container {
+     padding-top:max(1.25rem,env(safe-area-inset-top));
+     padding-bottom:max(1.25rem,env(safe-area-inset-bottom));
+   }
    .iti--fullscreen-popup .iti__country-list { overflow:auto; }
    @media (prefers-reduced-motion:reduce) { .iti__search-clear { transition:none; } }
    
