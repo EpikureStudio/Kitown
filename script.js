@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.33. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.34. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.33';
+    var VERSION = '1.5.34';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1070,8 +1070,6 @@
             if (restoreFocus) trigger.focus({preventScroll: true});
           }
           groups.forEach(function (group) { group.inert = !open; });
-          paint();
-          paintLogo(nav.classList.contains('is--scrolled'));
           var duration = number(nav, 'menu-duration', config.menuDuration, 0, 2) * 1000;
           function clearInline() {
             menu.style.height = '';
@@ -1089,9 +1087,11 @@
             nav.setAttribute('data-ki-menu-state', open ? 'open' : 'closed');
             menuAnimations.forEach(function (animation) { animation.cancel(); }); menuAnimations = [];
             clearInline();
-            if (!open) groups.forEach(function (group) { group.inert = false; });
+            if (!open) groups.forEach(function (group) { group.inert = !mobile.matches; });
           }
           if (instant || reduce.matches || !mobile.matches || !duration) {
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
             finish();
             return;
           }
@@ -1107,10 +1107,14 @@
               item.style.opacity = '0';
               item.style.transform = 'translateY(1.25rem)';
             });
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
             void menu.offsetHeight;
             fromHeight = heightClosed;
-          } else if (!menu.style.height) {
-            menu.style.height = fromHeight;
+          } else {
+            if (!menu.style.height) menu.style.height = fromHeight;
+            paint();
+            paintLogo(nav.classList.contains('is--scrolled'));
           }
           var heightDelay = open ? 0 : Math.min(160, staggerTargets.length * 28 + 40);
           var menuAnimation = animate(menu, [

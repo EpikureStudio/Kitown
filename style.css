@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.33. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.34. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -195,18 +195,17 @@
      }
      .navbar[data-ki-nav] .navbar--bg { display:none !important; }
      .navbar[data-ki-nav] .nav--menu {
-       min-height:0 !important;
-       background:#083a42 !important;
-     }
-     .navbar[data-ki-nav] .nav--menu.is--open,
-     .navbar[data-ki-nav].is--menu-visible .nav--menu {
        display:flex !important; flex-flow:column; align-items:flex-start; justify-content:flex-start;
        position:fixed; top:0; left:0; right:0; z-index:2;
-       width:100%; height:100vh; height:100dvh; min-height:0 !important;
+       width:100%; height:0; min-height:0 !important;
        overflow:hidden;
        background:#083a42 !important;
        color:#fff;
        -webkit-transform:translateZ(0); transform:translateZ(0); isolation:isolate;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu {
+       height:100vh; height:100dvh;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
