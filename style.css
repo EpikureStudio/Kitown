@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.26. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.27. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -150,19 +150,19 @@
      .navbar[data-ki-nav] .menu--trigger {
        z-index:5;
        width:auto; min-width:auto; height:auto;
-       padding:.5rem .75rem;
-       border-radius:999px;
-       font-size:.75rem; font-weight:600; letter-spacing:0; line-height:1em;
-       text-transform:uppercase;
+       padding:.5rem 0;
+       border-radius:0;
+       font-size:.875rem; font-weight:500; letter-spacing:0; line-height:1em;
+       text-transform:none;
      }
      .navbar[data-ki-nav] .menu--to-open,
      .navbar[data-ki-nav] .menu--to-close { display:none !important; }
      .navbar[data-ki-nav] .menu--label {
        display:block; pointer-events:none;
-       font:inherit; text-transform:uppercase; line-height:1em;
+       font:inherit; text-transform:none; line-height:1em;
      }
      .navbar[data-ki-nav].is--scrolled:not([data-menu-open="true"]) .menu--trigger {
-       background-color:#f2f0eb; color:#083a42;
+       background-color:transparent; color:#083a42;
      }
      .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
        background-color:transparent; color:#fff;
@@ -170,7 +170,7 @@
     /* Closed clip stays collapsed; .is--open must restore full coverage after WAAPI ends. */
     .navbar[data-ki-nav] .navbar--bg {
       z-index:1;
-      background-color:#080807 !important;
+      background-color:var(--_colors---main,#083a42) !important;
       clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
     }
     .navbar[data-ki-nav] .navbar--bg.is--open,
@@ -194,10 +194,10 @@
        position:fixed; inset:0; z-index:2;
        display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
        width:100%; height:100dvh; max-width:none;
-       padding:5.5rem var(--ki-menu-inset) 2rem;
+       padding:5.25rem var(--ki-menu-inset) 2rem;
        overflow:hidden;
        grid-template-columns:none !important; grid-template-rows:none !important;
-       gap:.15rem; color:#fff; text-align:left !important;
+       gap:0; color:#fff; text-align:left !important;
      }
      /* Same inset as the links — don't keep the closed-nav pin left. */
      .navbar[data-ki-nav] .nav--menu.is--open .nav--brand,
@@ -220,22 +220,24 @@
        display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
        align-self:flex-start; width:100%; max-width:100%;
        margin-left:0 !important; margin-right:0 !important;
-       gap:.15rem; text-align:left !important;
+       gap:.55rem; text-align:left !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
-       margin-top:0;
+       margin-top:.55rem;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .button--wrapper,
      .navbar[data-ki-nav][data-menu-open="true"] .button--wrapper {
        display:flex !important; justify-content:flex-start !important; align-items:flex-start !important;
        width:100%; margin:0 !important; text-align:left !important;
      }
-    /* Every link — including Get in touch — is plain large type, not a pill CTA. */
-    .navbar[data-ki-nav] .nav--menu.is--open .button,
-    .navbar[data-ki-nav] .nav--menu.is--open .btn,
-    .navbar[data-ki-nav][data-menu-open="true"] .button,
-    .navbar[data-ki-nav][data-menu-open="true"] .btn {
+    /* Primary nav links only — title case, large type, not a pill CTA. */
+    .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
+    .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
+    .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .button,
+    .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left .button,
+    .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .btn,
+    .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .button {
       display:inline-flex !important; align-items:center; justify-content:flex-start;
       width:max-content !important; min-width:0 !important; max-width:none !important;
       height:auto !important; min-height:0 !important;
@@ -244,21 +246,24 @@
       background:transparent !important; border:0 !important; border-radius:0 !important;
       box-shadow:none !important; gap:0 !important;
       color:#fff !important; opacity:1 !important;
-      font-size:clamp(1.625rem,6.5vw,2.25rem) !important; font-weight:500; line-height:1.05em !important;
-      text-align:left !important; text-transform:uppercase; letter-spacing:0; white-space:nowrap !important;
+      font-size:clamp(1.875rem,8vw,2.625rem) !important; font-weight:500; line-height:1.1em !important;
+      text-align:left !important; text-transform:none !important; letter-spacing:0; white-space:nowrap !important;
     }
+    html body .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left a.button { opacity:1 !important; }
     .navbar[data-ki-nav] .nav--menu.is--open .btn_contain,
     .navbar[data-ki-nav][data-menu-open="true"] .btn_contain {
       display:contents !important;
       overflow:visible !important; width:auto !important; max-width:none !important;
       line-height:1em;
     }
-     .navbar[data-ki-nav] .nav--menu.is--open .button--text,
-     .navbar[data-ki-nav] .nav--menu.is--open .btn_text,
-     .navbar[data-ki-nav][data-menu-open="true"] .button--text,
-     .navbar[data-ki-nav][data-menu-open="true"] .btn_text {
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button--text,
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .button--text,
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn_text,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left .button--text,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .button--text,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right .btn_text {
        font-size:inherit !important; font-weight:inherit !important;
-       line-height:inherit !important; text-transform:inherit !important;
+       line-height:inherit !important; text-transform:none !important;
        letter-spacing:0 !important; white-space:normal !important;
        color:inherit !important; text-shadow:none !important; transform:none !important;
      }
@@ -269,6 +274,34 @@
      .navbar[data-ki-nav][data-menu-open="true"] .button--arrow,
      .navbar[data-ki-nav][data-menu-open="true"] .btn_circle {
        display:none !important;
+     }
+     /* Legal + social cloned from footer, pinned to the bottom of the overlay. */
+     .navbar[data-ki-nav] .nav--menu-meta {
+       display:none;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-meta {
+       display:flex; flex-flow:column; align-items:flex-start;
+       margin-top:auto; width:100%; gap:1.25rem;
+       padding-top:2rem;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-legal {
+       display:flex; flex-flow:column; align-items:flex-start; gap:.35rem;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-legal-link {
+       color:#fff; text-decoration:none;
+       font-size:.9375rem; font-weight:400; line-height:1.3em;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social {
+       display:flex; flex-flow:row; align-items:center; gap:.5rem;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social .social--link {
+       display:inline-flex; align-items:center; justify-content:center;
+       width:2.25rem; height:2.25rem;
+       color:#fff; background:transparent;
+       border:.0625rem solid rgba(255,255,255,.85); border-radius:999px;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social .social--icon {
+       width:1rem; height:1rem;
      }
      .navbar[data-ki-nav][data-menu-open="true"].is--scrolled {
        background-color:transparent !important; box-shadow:none !important;
