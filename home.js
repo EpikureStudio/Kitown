@@ -1,18 +1,20 @@
-/* Kitown — Home runtime, v1.5.1.
+/* Kitown — Home runtime, v1.5.2.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
+   Editorial big/small images swap on click with a FLIP ease.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.1';
+    var VERSION = '1.5.2';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
     var config = Object.assign({sliderDuration: 650, sliderGap: 0.5,
-      processScale: 0.94, processTilt: 5, processShade: 0.16, processSmoothness: 0.14}, window.KitownHomeConfig || {});
+      processScale: 0.94, processTilt: 5, processShade: 0.16, processSmoothness: 0.14,
+      imageSwapDuration: 0.7}, window.KitownHomeConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var desktop = window.matchMedia('(min-width: 62rem)');
-    var sliders = new Map(), processes = new Map(), figures = new WeakSet(), errors = [];
+    var sliders = new Map(), processes = new Map(), figures = new WeakSet(), swaps = new WeakSet(), errors = [];
     var booted = false, queued = false, pendingScroll = 0;
     function motion() { return window.KitownMotion; }
     function editing() {
@@ -238,6 +240,115 @@
         });
       });
     }
+    function copyImageAttrs(from, to) {
+      ['src', 'srcset', 'sizes', 'alt'].forEach(function (name) {
+        if (from.hasAttribute(name)) to.setAttribute(name, from.getAttribute(name));
+        else to.removeAttribute(name);
+      });
+    }
+    function placeClone(source, rect) {
+      var clone = source.cloneNode(true);
+      clone.removeAttribute('data-animation');
+      clone.removeAttribute('id');
+      clone.setAttribute('aria-hidden', 'true');
+      clone.classList.add('editorial--swap-clone');
+      Object.assign(clone.style, {
+        position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
+        width: rect.width + 'px', height: rect.height + 'px',
+        margin: '0', transformOrigin: '0 0', objectFit: 'cover',
+        zIndex: '40', pointerEvents: 'none', borderRadius: getComputedStyle(source.parentElement || source).borderRadius
+      });
+      document.body.appendChild(clone);
+      return clone;
+    }
+    function initImageSwaps() {
+      document.querySelectorAll('[data-ki-image-swap], .image-wrapper.is--editorial').forEach(function (root) {
+        if (swaps.has(root) || editing() || root.closest('[data-ki-motion="off"]')) return;
+        var main = Array.from(root.children).find(function (child) { return child.tagName === 'IMG'; });
+        var detail = root.querySelector('.editorial--detail');
+        var thumb = detail && detail.querySelector('img');
+        if (!main || !detail || !thumb) return;
+        swaps.add(root);
+        root.setAttribute('data-ki-image-swap', '');
+        detail.setAttribute('role', 'button');
+        detail.setAttribute('tabindex', '0');
+        if (!detail.getAttribute('aria-label')) detail.setAttribute('aria-label', 'Swap featured image');
+        var busy = false;
+        function swapSources() {
+          var buffer = document.createElement('img');
+          copyImageAttrs(main, buffer);
+          copyImageAttrs(thumb, main);
+          copyImageAttrs(buffer, thumb);
+        }
+        function finishSwap() {
+          busy = false;
+          root.removeAttribute('data-ki-image-swap-busy');
+          if (motion() && typeof motion().refresh === 'function') motion().refresh(root);
+        }
+        function runSwap() {
+          if (busy) return;
+          busy = true;
+          root.setAttribute('data-ki-image-swap-busy', 'true');
+          if (reduce.matches) {
+            swapSources();
+            finishSwap();
+            return;
+          }
+          var fromMain = main.getBoundingClientRect();
+          var fromThumb = thumb.getBoundingClientRect();
+          var cloneMain = placeClone(main, fromMain);
+          var cloneThumb = placeClone(thumb, fromThumb);
+          cloneThumb.style.borderRadius = getComputedStyle(detail).borderRadius;
+          cloneMain.style.borderRadius = getComputedStyle(root).borderRadius;
+          main.style.opacity = '0';
+          thumb.style.opacity = '0';
+          var duration = Math.max(0.35, Math.min(1.4, Number(config.imageSwapDuration) || 0.7)) * 1000;
+          var ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
+          var dxMain = fromThumb.left - fromMain.left;
+          var dyMain = fromThumb.top - fromMain.top;
+          var sxMain = fromThumb.width / Math.max(1, fromMain.width);
+          var syMain = fromThumb.height / Math.max(1, fromMain.height);
+          var dxThumb = fromMain.left - fromThumb.left;
+          var dyThumb = fromMain.top - fromThumb.top;
+          var sxThumb = fromMain.width / Math.max(1, fromThumb.width);
+          var syThumb = fromMain.height / Math.max(1, fromThumb.height);
+          var pending = 2;
+          function done() {
+            pending -= 1;
+            if (pending > 0) return;
+            swapSources();
+            main.style.opacity = '';
+            thumb.style.opacity = '';
+            cloneMain.remove();
+            cloneThumb.remove();
+            finishSwap();
+          }
+          var animMain = cloneMain.animate([
+            {transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: getComputedStyle(root).borderRadius},
+            {transform: 'translate(' + dxMain + 'px, ' + dyMain + 'px) scale(' + sxMain + ', ' + syMain + ')',
+              borderRadius: getComputedStyle(detail).borderRadius}
+          ], {duration: duration, easing: ease, fill: 'forwards'});
+          var animThumb = cloneThumb.animate([
+            {transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: getComputedStyle(detail).borderRadius},
+            {transform: 'translate(' + dxThumb + 'px, ' + dyThumb + 'px) scale(' + sxThumb + ', ' + syThumb + ')',
+              borderRadius: getComputedStyle(root).borderRadius}
+          ], {duration: duration, easing: ease, fill: 'forwards'});
+          animMain.onfinish = done;
+          animThumb.onfinish = done;
+          animMain.oncancel = done;
+          animThumb.oncancel = done;
+        }
+        detail.addEventListener('click', function (event) {
+          event.preventDefault();
+          runSwap();
+        });
+        detail.addEventListener('keydown', function (event) {
+          if (event.key !== 'Enter' && event.key !== ' ') return;
+          event.preventDefault();
+          runSwap();
+        });
+      });
+    }
     function resetProcess(state) {
       state.root.removeAttribute('data-ki-process-ready'); state.enabled = false;
       state.root.style.removeProperty('--ki-process-top');
@@ -354,6 +465,7 @@
         if (!root.isConnected) { if (state.observer) state.observer.disconnect(); processes.delete(root); }
       });
       safely('slider', initSliders); safely('process', initProcesses); safely('Key Figures',initFigures);
+      safely('image swap', initImageSwaps);
     }
     function boot() {
       if (booted) return; booted = true; refresh();
@@ -368,7 +480,7 @@
         var mo = new MutationObserver(function (mutations) {
           var changed = mutations.some(function (mutation) {
             return Array.from(mutation.addedNodes).concat(Array.from(mutation.removedNodes)).some(function (node) {
-              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process],[data-ki-stat]') || node.querySelector('[data-ki-slider],[data-ki-process],[data-ki-stat]'));
+              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial') || node.querySelector('[data-ki-slider],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial'));
             });
           });
           if (changed && !queued) { queued = true; requestAnimationFrame(function () { queued = false; refresh(); }); }
