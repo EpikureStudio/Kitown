@@ -28,8 +28,8 @@
       var text=state.userPaused ? 'Resume' : 'Pause';
       state.control.setAttribute('aria-pressed',String(state.userPaused));
       state.control.setAttribute('aria-label',state.userPaused ? 'Resume team portraits' : 'Pause team portraits');
-      var source=state.control.querySelector('.button--label-inner'),copy=state.control.querySelector('.button--label-copy');
-      if (source) { source.textContent=text; if(copy) copy.textContent=text; }
+      var link=state.control.querySelector('[data-ki-link]');
+      if (link) link.textContent=text;
       else { var el=state.control.querySelector('.button--text'); if(el) el.textContent=text; }
     }
     function sync(state) {

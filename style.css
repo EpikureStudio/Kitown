@@ -1,24 +1,44 @@
-/* Kitown — common motion, v1.3.15. Load after native Webflow CSS.
+/* Kitown — common motion, v1.4.0. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
-   Button hover (label roll + indicator) is GSAP-only — no CSS transitions/easing.
-   Indicator stroke is locked via --ki-indicator-ink; GSAP never tweens border-color. */
+
+   Button rebuilt to match OH Architecture (oharchitecture.com.au) exactly:
+   - Label: overflow mask + text-shadow duplicate + translateY(-1em)
+   - Dot: scale(0.6) + background fill (border-color never transitions)
+   - Ease: cubic-bezier(0.16, 1, 0.3, 1)  [= OH --animation-secondary]
+   - Timing: transform 0.545s, fill 0.3s
+   Ink for the dot is pinned on --ki-indicator-ink so stroke + fill stay identical. */
    .button--label-mask {
-     display:inline-block; position:relative; overflow:clip; vertical-align:top; line-height:inherit;
+     display:inline-block; position:relative; overflow:hidden; vertical-align:top; line-height:1em;
    }
-   .button--label-inner,.button--label-copy {
-     display:block; line-height:inherit;
+   [data-ki-button-mode="roll"] [data-ki-link] {
+     display:block; line-height:1em;
+     text-shadow:0 1em 0 currentColor;
+     transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
    }
-   .button--label-copy { position:absolute; inset:100% 0rem auto; pointer-events:none; }
    [data-ki-button] [data-ki-button-icon] {
      pointer-events:none;
      transform:scale(1);
      transform-origin:center;
      will-change:transform;
+     background-color:transparent;
      border-color:var(--ki-indicator-ink, currentColor);
+     /* OH .g_circle — border-color is intentionally absent from the transition list. */
+     transition:
+       transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
+       background-color .3s cubic-bezier(.16,1,.3,1);
    }
-   [data-ki-button][data-ki-icon-motion="gsap"] [data-ki-button-icon] {
-     border-color:var(--ki-indicator-ink, currentColor) !important;
+   @media (hover:hover) and (pointer:fine) {
+     [data-ki-button-mode="roll"]:hover [data-ki-link] { transform:translateY(-1em); }
+     [data-ki-button-mode="roll"]:hover [data-ki-button-icon] {
+       transform:scale(.6);
+       background-color:var(--ki-indicator-ink, currentColor);
+     }
+   }
+   [data-ki-button-mode="roll"][data-ki-hover="true"] [data-ki-link] { transform:translateY(-1em); }
+   [data-ki-button-mode="roll"][data-ki-hover="true"] [data-ki-button-icon] {
+     transform:scale(.6);
+     background-color:var(--ki-indicator-ink, currentColor);
    }
    /* CTA cards are shared components. Keep the arrow mask available on every page. */
    [data-ki-cta-link] { transition:box-shadow .45s ease; }
@@ -79,7 +99,7 @@
    @media (prefers-reduced-motion:reduce) {
      .nav--intro-mask { overflow:visible; }
      .nav--intro-item { transform:none !important; opacity:1 !important; }
-     [data-ki-button] .button--label-inner,[data-ki-button] .button--label-copy,
+     [data-ki-button] [data-ki-link],
      [data-ki-button] [data-ki-button-icon],
      [data-ki-footer] [data-ki-footer-arrow],
      [data-ki-footer] .social--icon,[data-ki-footer] .social--link,[data-ki-nav] {
@@ -88,7 +108,7 @@
      [data-ki-button] [data-ki-button-icon] {
        transform:none; background-color:transparent;
      }
-     [data-ki-button] .button--label-copy { visibility:hidden; }
+     [data-ki-button] [data-ki-link] { text-shadow:none; }
      [data-ki-footer] [data-ki-footer-arrow] { transform:none; }
      [data-ki-cta-link],[data-ki-cta-arrow],.cta--arrow-mark,.cta--arrow-copy { transition:none; }
      [data-ki-cta-link][data-ki-hover] .cta--arrow-mark { transform:none; }
@@ -98,7 +118,7 @@
      .nav--intro-mask { overflow:visible; }
      .nav--intro-item { transform:none !important; opacity:1 !important; }
      .text--line,[data-ki-reveal],[data-ki-footer-part] { opacity:1 !important; transform:none !important; }
-     .button--label-copy { display:none; }
+     [data-ki-link] { text-shadow:none; transform:none !important; }
      .cta--arrow-copy { display:none; }
      .cta--arrow-mark { transform:none !important; }
      [data-ki-footer-background] { opacity:1 !important; }
