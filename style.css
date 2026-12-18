@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.35. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.36. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -126,18 +126,12 @@
    .navbar[data-ki-nav].is--scrolled .menu--trigger {
      color:#083a42;
    }
-   [data-ki-nav][data-menu-open="true"] { box-shadow:none; }
-   [data-ki-nav] .nav--menu { overscroll-behavior:contain; }
-   /* Left nav: inactive dimmed, current page full opacity (beats Webflow variant opacity). */
-   html body [data-ki-nav] .nav--menu--left a.button { opacity:.5; }
-   html body [data-ki-nav] .nav--menu--left a.button[aria-current="page"],
-   html body [data-ki-nav] .nav--menu--left a.button.w--current { opacity:1; }
    .nav--intro-mask { overflow:clip; }
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu-links { pointer-events:none; }
 
-   /* Menu / Close roulette (OH-style vertical roll). */
+   /* Menu / Close roulette only — layout/colors stay on Webflow. */
    .menu--label-mask {
      display:inline-block; overflow:clip; vertical-align:top; line-height:1em; height:1em;
    }
@@ -153,86 +147,6 @@
    }
    @media (prefers-reduced-motion:reduce) {
      .menu--label-track { transition:none; }
-   }
-
-   /* Tablet / mobile — OH-style clip-path reveal (panel always 100dvh). */
-   @media screen and (max-width:61.9375rem) {
-     .navbar[data-ki-nav] {
-       z-index:1000;
-       --ki-menu-inset:3rem;
-     }
-     .navbar[data-ki-nav].is--menu-visible,
-     .navbar[data-ki-nav][data-menu-open="true"] {
-       z-index:10000 !important;
-       padding-left:0 !important; padding-right:0 !important;
-       background:transparent !important;
-       -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
-       box-shadow:none !important;
-     }
-     html.ki-menu-open #kitown-hero-video,
-     html.ki-menu-open #kitown-process-video,
-     html.ki-menu-open .vimeo-bg,
-     html.ki-menu-open .vimeo-bg__iframe,
-     html.ki-menu-open .vimeo-bg__iframe-wrapper,
-     html.ki-menu-open .vimeo-bg__placeholder {
-       visibility:hidden !important; opacity:0 !important; pointer-events:none !important;
-     }
-     .navbar[data-ki-nav] .menu--trigger {
-       z-index:5; width:auto; min-width:0; height:auto;
-       padding:0; font-size:.875rem; font-weight:500; line-height:1em;
-       overflow:hidden;
-     }
-     .navbar[data-ki-nav].is--scrolled:not([data-menu-open="true"]) .menu--trigger { color:#083a42; }
-     .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger,
-     .navbar[data-ki-nav] .menu--trigger.is--open {
-       position:fixed !important; top:1.5rem !important;
-       right:var(--ki-menu-inset) !important; left:auto !important; margin:0 !important;
-       color:#fff !important; background:transparent !important;
-     }
-     .navbar[data-ki-nav][data-menu-open="true"] .nav--brand,
-     .navbar[data-ki-nav] .nav--brand.is--open {
-       position:fixed !important; z-index:4;
-       top:1.5rem !important; left:var(--ki-menu-inset) !important; right:auto !important;
-     }
-     .navbar[data-ki-nav] .navbar--bg { display:none !important; }
-     .navbar[data-ki-nav] .nav--menu {
-       display:flex !important; flex-flow:column; align-items:flex-start; justify-content:flex-start;
-       position:fixed !important; inset:0 !important; z-index:2;
-       width:100% !important; height:100vh !important; height:100dvh !important;
-       min-height:100dvh !important; max-height:none !important;
-       overflow:hidden;
-       background:#083a42 !important;
-       color:#fff;
-       pointer-events:none;
-       -webkit-clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
-       clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
-       -webkit-transform:translateZ(0); transform:translateZ(0); isolation:isolate;
-     }
-     .navbar[data-ki-nav] .nav--menu.is--open,
-     .navbar[data-ki-nav].is--menu-visible .nav--menu {
-       pointer-events:auto;
-     }
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
-     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .button {
-       background:transparent !important; border:0 !important; border-radius:0 !important;
-       box-shadow:none !important; padding:0 !important; color:#fff !important; opacity:1 !important;
-       font-size:clamp(1.875rem,8vw,2.625rem) !important; font-weight:500; line-height:1.1em !important;
-       text-transform:none !important; width:max-content !important; height:auto !important;
-     }
-     html body .navbar[data-ki-nav].is--menu-visible .nav--menu--left a.button { opacity:1 !important; }
-     .navbar[data-ki-nav] .nav--menu.is--open .btn_contain { display:contents !important; }
-     .navbar[data-ki-nav] .nav--menu.is--open .button--indicator,
-     .navbar[data-ki-nav] .nav--menu.is--open .button--arrow,
-     .navbar[data-ki-nav] .nav--menu.is--open .btn_circle { display:none !important; }
-     .navbar[data-ki-nav] .nav--menu.is--open .button--text,
-     .navbar[data-ki-nav] .nav--menu.is--open .btn_text {
-       font-size:inherit !important; font-weight:inherit !important; color:inherit !important;
-       text-transform:none !important; text-shadow:none !important; transform:none !important;
-     }
-   }
-   @media screen and (max-width:47.9375rem) {
-     .navbar[data-ki-nav] { --ki-menu-inset:1.75rem; }
    }
    /* Keyboard states also work without hover or motion. */
    [data-ki-button]:focus-visible,.social--link:focus-visible,[data-ki-menu-toggle]:focus-visible {
