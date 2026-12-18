@@ -1,4 +1,4 @@
-/* Kitown — Contact states, v1.1.3. Layout remains on native Webflow classes.
+/* Kitown — Contact states, v1.1.4. Layout remains on native Webflow classes.
    Load after the shared style.css. */
 /* Contact ends with a form. Its footer must stay after the content instead of
    inheriting the overlap used below Home/About CTAs. Works with both the
@@ -6,12 +6,21 @@
    [data-ki-page="contact"] ~ [data-ki-footer] { margin-top:0rem; }
 
    [data-ki-page="contact"] .form--input::placeholder { color:#747f80; opacity:.7; }
-   [data-ki-page="contact"] .form--input:focus {
-     border-color:var(--_colors---main,#083a42);
-     outline:.125rem solid var(--_colors---main,#083a42);
-     outline-offset:.125rem;
+   /* Soft focus ring — one animated shadow instead of a hard double outline. */
+   [data-ki-page="contact"] .form--input {
+     transition:
+       border-color .4s cubic-bezier(.16,1,.3,1),
+       box-shadow .4s cubic-bezier(.16,1,.3,1),
+       background-color .4s cubic-bezier(.16,1,.3,1);
    }
-   [data-ki-page="contact"] .form--input:focus-visible,
+   [data-ki-page="contact"] .form--input:focus,
+   [data-ki-page="contact"] .form--input:focus-visible {
+     border-color:var(--_colors---main,#083a42);
+     outline:none;
+     box-shadow:
+       0 0 0 .0625rem var(--_colors---main,#083a42),
+       0 0 0 .3125rem rgba(8,58,66,.14);
+   }
    [data-ki-page="contact"] .contact--link:focus-visible {
      outline:.125rem solid currentColor; outline-offset:.25rem;
    }
@@ -33,6 +42,7 @@
      }
    }
    @media (prefers-reduced-motion:reduce) {
+     [data-ki-page="contact"] .form--input { transition:none; }
      [data-ki-page="contact"] .contact--social-links .social--link { transition:none; }
    }
    
@@ -1395,11 +1405,21 @@
      border:var(--_sizes---border-1,.0625rem) solid var(--iti-border-color);
      border-radius:.375rem; font:inherit; color:inherit; background:#fff;
    }
+   .iti__search-input {
+     transition:
+       border-color .4s cubic-bezier(.16,1,.3,1),
+       box-shadow .4s cubic-bezier(.16,1,.3,1);
+   }
    .iti__search-input:focus,
    .iti__search-input:focus-visible {
      border-color:var(--_colors---main,#083a42);
-     outline:.125rem solid var(--_colors---main,#083a42);
-     outline-offset:-.0625rem;
+     outline:none;
+     box-shadow:
+       0 0 0 .0625rem var(--_colors---main,#083a42),
+       0 0 0 .3125rem rgba(8,58,66,.14);
+   }
+   .iti__selected-country {
+     transition:background-color .35s cubic-bezier(.16,1,.3,1);
    }
    .iti__search-input + .iti__country-list,
    .iti__search-input-wrapper + .iti__country-list { border-top:0; }
