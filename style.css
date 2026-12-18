@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.23. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.24. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -164,16 +164,22 @@
      .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
        background-color:transparent; color:#fff;
      }
-     /* Closed clip stays collapsed; .is--open must restore full coverage after WAAPI ends. */
-     .navbar[data-ki-nav] .navbar--bg {
-       z-index:1;
-       background-color:#080807 !important;
-       clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
-     }
-     .navbar[data-ki-nav] .navbar--bg.is--open {
-       display:block !important;
-       clip-path:polygon(0% 0%,100% 0%,100% 100%,0% 100%);
-     }
+    /* Closed clip stays collapsed; .is--open must restore full coverage after WAAPI ends. */
+    .navbar[data-ki-nav] .navbar--bg {
+      z-index:1;
+      background-color:#080807 !important;
+      clip-path:polygon(0% 0%,100% 0%,100% 0%,0% 0%);
+    }
+    .navbar[data-ki-nav] .navbar--bg.is--open,
+    .navbar[data-ki-nav][data-menu-open="true"] .navbar--bg {
+      display:block !important;
+      position:fixed !important;
+      inset:0 !important;
+      width:100% !important;
+      height:100dvh !important;
+      max-width:none !important;
+      clip-path:polygon(0% 0%,100% 0%,100% 100%,0% 100%);
+    }
      .navbar[data-ki-nav][data-menu-open="true"] .container--nav {
        z-index:2; position:relative;
        max-width:none; width:100%;
@@ -206,24 +212,28 @@
      .navbar[data-ki-nav][data-menu-open="true"] .button--wrapper {
        width:100%;
      }
-     /* Every link — including Get in touch — is plain large type, not a pill CTA. */
-     .navbar[data-ki-nav] .nav--menu.is--open .button,
-     .navbar[data-ki-nav] .nav--menu.is--open .btn,
-     .navbar[data-ki-nav][data-menu-open="true"] .button,
-     .navbar[data-ki-nav][data-menu-open="true"] .btn {
-       display:inline-flex !important; align-items:center; justify-content:flex-start;
-       width:auto !important; max-width:100%; height:auto !important;
-       margin:0; padding:0 !important;
-       background:transparent !important; border:0 !important; border-radius:0 !important;
-       box-shadow:none !important; gap:0 !important;
-       color:#fff !important; opacity:1 !important;
-       font-size:clamp(2.25rem,10vw,3.75rem) !important; font-weight:500; line-height:1em !important;
-       text-transform:uppercase; letter-spacing:0; white-space:normal !important;
-     }
-     .navbar[data-ki-nav] .nav--menu.is--open .btn_contain,
-     .navbar[data-ki-nav][data-menu-open="true"] .btn_contain {
-       overflow:visible !important; line-height:1em;
-     }
+    /* Every link — including Get in touch — is plain large type, not a pill CTA. */
+    .navbar[data-ki-nav] .nav--menu.is--open .button,
+    .navbar[data-ki-nav] .nav--menu.is--open .btn,
+    .navbar[data-ki-nav][data-menu-open="true"] .button,
+    .navbar[data-ki-nav][data-menu-open="true"] .btn {
+      display:inline-flex !important; align-items:center; justify-content:flex-start;
+      width:max-content !important; min-width:0 !important; max-width:none !important;
+      height:auto !important; min-height:0 !important;
+      margin:0; padding:0 !important;
+      overflow:visible !important;
+      background:transparent !important; border:0 !important; border-radius:0 !important;
+      box-shadow:none !important; gap:0 !important;
+      color:#fff !important; opacity:1 !important;
+      font-size:clamp(2.25rem,10vw,3.75rem) !important; font-weight:500; line-height:1em !important;
+      text-transform:uppercase; letter-spacing:0; white-space:nowrap !important;
+    }
+    .navbar[data-ki-nav] .nav--menu.is--open .btn_contain,
+    .navbar[data-ki-nav][data-menu-open="true"] .btn_contain {
+      display:contents !important;
+      overflow:visible !important; width:auto !important; max-width:none !important;
+      line-height:1em;
+    }
      .navbar[data-ki-nav] .nav--menu.is--open .button--text,
      .navbar[data-ki-nav] .nav--menu.is--open .btn_text,
      .navbar[data-ki-nav][data-menu-open="true"] .button--text,
