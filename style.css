@@ -84,15 +84,16 @@
       After 200px scroll: Lightship-style frosted light bar + dark ink. */
    .navbar[data-ki-nav] {
      position:fixed; top:0; left:0; right:0;
-     padding-top:1rem; padding-bottom:1rem;
      transition:
        background-color .4s ease,
        color .4s ease,
+       padding .4s ease,
        box-shadow .4s ease,
        backdrop-filter .4s ease,
        -webkit-backdrop-filter .4s ease;
    }
    .navbar[data-ki-nav].is--scrolled {
+     padding-top:1rem; padding-bottom:1rem;
      background-color:rgba(255,255,255,.92);
      color:#083a42;
      -webkit-backdrop-filter:blur(1.25rem);
