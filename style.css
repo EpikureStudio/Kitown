@@ -1,10 +1,8 @@
-/* Kitown — common motion, v1.3.10. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.11. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
-   Button hover matches OH Architecture: vertical text roll + filled dot at scale 0.6,
-   with cubic-bezier(0.16, 1, 0.3, 1) over 0.545s.
-   Dot uses transform (not the scale property) and CSS :hover so it does not jitter.
-   Border color is left alone on hover — only the fill animates. */
+   Label roll uses OH --animation-secondary; indicator uses OH --animation-primary
+   so the small dot eases evenly instead of snapping. Border color stays native. */
    .button--label-mask {
      display:inline-block; position:relative; overflow:clip; vertical-align:top; line-height:inherit;
    }
@@ -17,9 +15,10 @@
      pointer-events:none;
      transform:scale(1);
      transform-origin:center;
+     /* OH --animation-primary: smoother than secondary on a 6px indicator. */
      transition:
-       transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
-       background-color .3s cubic-bezier(.16,1,.3,1);
+       transform var(--ki-button-duration,.545s) cubic-bezier(.83,0,.17,1),
+       background-color var(--ki-button-duration,.545s) cubic-bezier(.83,0,.17,1);
    }
    /* Pointer hover via :hover; keyboard via data-ki-hover from script.js. */
    @media (hover:hover) and (pointer:fine) {
