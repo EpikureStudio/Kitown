@@ -1,4 +1,4 @@
-/* Kitown — Home runtime, v1.5.5.
+/* Kitown — Home runtime, v1.5.6.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
    Editorial big/small images crossfade on click (BBF projects-style opacity).
@@ -6,7 +6,7 @@
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.5';
+    var VERSION = '1.5.6';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -121,22 +121,50 @@
       paint(state, index, instance.isBeginning, instance.isEnd, instance.isLocked, instance.activeIndex);
       animateSlide(state, state.currentSlide);
     }
+    function flattenCollectionList(root) {
+      // Swiper 14 resolves the wrapper via elementChildren(el), not querySelector —
+      // so .swiper-wrapper must be a direct child. Webflow Collection Lists nest it
+      // inside .w-dyn-list even when that node uses display:contents.
+      var collection = root.querySelector(':scope > .w-dyn-list, :scope > .portfolio--collection');
+      if (!collection) return;
+      var wrapper = collection.querySelector(':scope > .swiper-wrapper, :scope > [data-ki-slider-track]');
+      if (!wrapper) return;
+      root.insertBefore(wrapper, collection);
+      collection.remove();
+    }
+    function destroyBrokenSwiper(root) {
+      var existing = root && root.swiper;
+      if (!existing) return null;
+      if (existing.wrapperEl && existing.slides && existing.slides.length && !existing.destroyed) return existing;
+      try { existing.destroy(true, true); } catch (_) {}
+      try { delete root.swiper; } catch (_) { root.swiper = undefined; }
+      return null;
+    }
     function initSwiper(state) {
-      if (state.instance && !state.instance.destroyed) return;
+      if (state.instance && !state.instance.destroyed && state.instance.wrapperEl) return;
+      flattenCollectionList(state.root);
+      state.slides = Array.from(state.root.querySelectorAll('[data-ki-slide]'));
       if (typeof window.Swiper !== 'function') { initFallback(state); return; }
       var selected = state.index;
       if (state.fallbackCleanup) { state.fallbackCleanup(); state.fallbackCleanup = null; }
       state.outer.removeAttribute('data-ki-slider-fallback');
-      var existing = state.root.swiper;
-      state.instance = existing && !existing.destroyed ? existing : new window.Swiper(state.root, {
-        slidesPerView: 'auto', slidesPerGroup: 1, spaceBetween: gap(state) * rem(), speed: speed(state),
-        loop: false, rewind: false, watchOverflow: true, centeredSlides: false, centeredSlidesBounds: false,
-        // Move by one card and its gap, shortening only the final bounded move.
-        keyboard: {enabled: false}, navigation: {enabled: false, addIcons: false},
-        a11y: {enabled: true, containerMessage: 'Property slides',
-          prevSlideMessage: 'Previous residence', nextSlideMessage: 'Next residence',
-          slideLabelMessage: 'Residence {{index}} of {{slidesLength}}'}
-      });
+      var existing = destroyBrokenSwiper(state.root);
+      try {
+        state.instance = existing || new window.Swiper(state.root, {
+          slidesPerView: 'auto', slidesPerGroup: 1, spaceBetween: gap(state) * rem(), speed: speed(state),
+          loop: false, rewind: false, watchOverflow: true, centeredSlides: false, centeredSlidesBounds: false,
+          // Move by one card and its gap, shortening only the final bounded move.
+          keyboard: {enabled: false}, navigation: {enabled: false, addIcons: false},
+          a11y: {enabled: true, containerMessage: 'Property slides',
+            prevSlideMessage: 'Previous residence', nextSlideMessage: 'Next residence',
+            slideLabelMessage: 'Residence {{index}} of {{slidesLength}}'}
+        });
+      } catch (error) {
+        state.instance = null;
+        initFallback(state);
+        return;
+      }
+      if (!state.instance || !state.instance.wrapperEl) { initFallback(state); return; }
       if (state.instance.navigation && state.instance.navigation.destroy) state.instance.navigation.destroy();
       if (state.instance.keyboard && state.instance.keyboard.disable) state.instance.keyboard.disable();
       if (state.instance.params.loop && state.instance.loopDestroy) state.instance.loopDestroy();
