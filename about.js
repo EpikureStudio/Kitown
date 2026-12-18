@@ -1,9 +1,9 @@
-/* Kitown — About runtime, v1.2.1.
-   Team portraits: snap slider with prev/next arrows + pagination dots.
-   Controls sit under the CMS list (portfolio pattern). */
+/* Kitown — About runtime, v1.3.0.
+   Team portraits: infinite Swiper loop with arrows + pagination dots.
+   Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.2.1' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.3.0' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -12,11 +12,12 @@
     try { window.KitownAbout.destroy(); } catch (_) {}
   }
 
-  var config = Object.assign({}, window.KitownAboutConfig || {});
+  var config = Object.assign({sliderDuration: 650, sliderGap: 1}, window.KitownAboutConfig || {});
   var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
   var states = new Map();
   var errors = [];
   var started = false;
+  var waiters = [];
 
   function editing() {
     try {
@@ -32,9 +33,30 @@
     catch (error) { errors.push({feature: name, message: error.message}); return null; }
   }
 
+  function rem() {
+    return Number.parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+  }
+
+  function number(value, fallback, min, max) {
+    var n = Number(value);
+    if (!Number.isFinite(n)) n = fallback;
+    return Math.max(min, Math.min(max, n));
+  }
+
   function listen(state, target, name, fn, options) {
     target.addEventListener(name, fn, options);
     state.cleanups.push(function () { target.removeEventListener(name, fn, options); });
+  }
+
+  function speed() {
+    return reduce.matches ? 0 : number(config.sliderDuration, 650, 0, 2500);
+  }
+
+  function gapPx(state) {
+    var gapRem = number(state.root.getAttribute('data-ki-slider-gap'), config.sliderGap, 0, 6);
+    var cssGap = Number.parseFloat(getComputedStyle(state.track).columnGap);
+    if (Number.isFinite(cssGap) && cssGap > 0) return cssGap;
+    return gapRem * rem();
   }
 
   function enhanceArrow(button) {
@@ -49,28 +71,10 @@
     button.append(mark, copy);
   }
 
-  function items(state) {
-    return Array.from(state.track.querySelectorAll(':scope > .team--item'));
-  }
-
-  function maxScroll(state) {
-    return Math.max(0, state.root.scrollWidth - state.root.clientWidth);
-  }
-
-  function nearestIndex(state) {
-    var list = items(state);
-    if (!list.length) return 0;
-    var left = state.root.scrollLeft;
-    var best = 0;
-    var bestDist = Infinity;
-    list.forEach(function (item, index) {
-      var dist = Math.abs(item.offsetLeft - left);
-      if (dist < bestDist) {
-        bestDist = dist;
-        best = index;
-      }
+  function originals(state) {
+    return Array.from(state.track.querySelectorAll(':scope > .team--item')).filter(function (el) {
+      return !el.classList.contains('swiper-slide-duplicate');
     });
-    return best;
   }
 
   function ensureControls(state) {
@@ -112,7 +116,6 @@
       state.controls = controls;
     }
 
-    // Drop any leftover toolbar arrows from v1.2.0.
     var toolbarArrows = state.section && state.section.querySelector('.team--toolbar [data-ki-team-arrows]');
     if (toolbarArrows) toolbarArrows.remove();
 
@@ -124,12 +127,20 @@
     enhanceArrow(state.next);
   }
 
+  function prepareMarkup(state) {
+    state.root.classList.add('swiper', 'is--team');
+    state.track.classList.add('swiper-wrapper');
+    originals(state).forEach(function (item) {
+      item.classList.add('swiper-slide');
+      item.setAttribute('data-ki-team-slide', '');
+    });
+  }
+
   function syncPagination(state) {
     if (!state.pagination) return;
-    var list = items(state);
-    var needed = Math.max(list.length, 1);
+    var count = Math.max(originals(state).length, 1);
     var bullets = Array.from(state.pagination.querySelectorAll('[data-ki-team-dot]'));
-    while (bullets.length < needed) {
+    while (bullets.length < count) {
       var item = document.createElement('div');
       item.className = 'pagination--item';
       item.setAttribute('data-ki-team-dot', '');
@@ -145,7 +156,7 @@
       state.pagination.appendChild(item);
       bullets.push(item);
     }
-    while (bullets.length > needed) {
+    while (bullets.length > count) {
       var extra = bullets.pop();
       if (extra && extra.parentNode) extra.parentNode.removeChild(extra);
     }
@@ -163,14 +174,19 @@
     });
   }
 
-  function paint(state) {
-    var max = maxScroll(state);
-    var atStart = state.root.scrollLeft <= 1;
-    var atEnd = max - state.root.scrollLeft <= 1;
-    var locked = max <= 1;
-    state.index = nearestIndex(state);
+  function realIndex(state) {
+    if (state.instance && !state.instance.destroyed && Number.isFinite(state.instance.realIndex)) {
+      return state.instance.realIndex;
+    }
+    return state.index || 0;
+  }
 
-    [[state.prev, atStart || locked], [state.next, atEnd || locked]].forEach(function (pair) {
+  function paint(state) {
+    var count = originals(state).length;
+    var locked = count < 2;
+    state.index = realIndex(state);
+
+    [[state.prev, locked], [state.next, locked]].forEach(function (pair) {
       var button = pair[0];
       var disabled = pair[1];
       if (!button) return;
@@ -192,29 +208,121 @@
   }
 
   function select(state, index, instant) {
-    var list = items(state);
-    if (!list.length) return;
-    index = Math.max(0, Math.min(list.length - 1, index));
-    var left = list[index].offsetLeft;
-    var behavior = instant || reduce.matches ? 'auto' : 'smooth';
-    if (typeof state.root.scrollTo === 'function') {
-      state.root.scrollTo({left: left, behavior: behavior});
-    } else {
-      state.root.scrollLeft = left;
+    var count = originals(state).length;
+    if (!count) return;
+    index = ((index % count) + count) % count;
+    if (state.instance && !state.instance.destroyed) {
+      if (typeof state.instance.slideToLoop === 'function') {
+        state.instance.slideToLoop(index, instant ? 0 : speed());
+      } else {
+        state.instance.slideTo(index, instant ? 0 : speed());
+      }
+      paint(state);
+      return;
     }
     state.index = index;
     paint(state);
   }
 
   function step(state, direction) {
-    select(state, nearestIndex(state) + direction);
+    if (state.instance && !state.instance.destroyed) {
+      if (direction > 0) state.instance.slideNext(speed());
+      else state.instance.slidePrev(speed());
+      return;
+    }
+    select(state, realIndex(state) + direction);
+  }
+
+  function destroySwiper(state) {
+    if (state.instance && !state.instance.destroyed) {
+      try { state.instance.destroy(true, true); } catch (_) {}
+    }
+    state.instance = null;
+    try { delete state.root.swiper; } catch (_) { state.root.swiper = undefined; }
+  }
+
+  function initSwiper(state) {
+    if (typeof window.Swiper !== 'function') return false;
+    destroySwiper(state);
+    prepareMarkup(state);
+    var count = originals(state).length;
+    if (count < 2) {
+      paint(state);
+      return true;
+    }
+
+    try {
+      state.instance = new window.Swiper(state.root, {
+        slidesPerView: 'auto',
+        slidesPerGroup: 1,
+        spaceBetween: gapPx(state),
+        speed: speed(),
+        loop: true,
+        loopAdditionalSlides: Math.min(count, 4),
+        watchOverflow: true,
+        centeredSlides: false,
+        grabCursor: true,
+        keyboard: {enabled: false},
+        navigation: {enabled: false, addIcons: false},
+        a11y: {
+          enabled: true,
+          containerMessage: 'Team portraits',
+          prevSlideMessage: 'Previous team member',
+          nextSlideMessage: 'Next team member',
+          slideLabelMessage: 'Team member {{index}} of {{slidesLength}}'
+        },
+        on: {
+          init: function () { paint(state); },
+          slideChange: function () { paint(state); },
+          realIndexChange: function () { paint(state); },
+          resize: function () { paint(state); },
+          loopFix: function () { paint(state); }
+        }
+      });
+    } catch (error) {
+      errors.push({feature: 'team swiper', message: error.message});
+      state.instance = null;
+      return false;
+    }
+
+    if (state.instance && state.instance.navigation && state.instance.navigation.destroy) {
+      state.instance.navigation.destroy();
+    }
+    state.instance.update();
+    paint(state);
+    return true;
+  }
+
+  function whenSwiperReady(fn) {
+    if (typeof window.Swiper === 'function') {
+      fn();
+      return;
+    }
+    waiters.push(fn);
+    if (whenSwiperReady.listening) return;
+    whenSwiperReady.listening = true;
+    var tries = 0;
+    var timer = setInterval(function () {
+      tries += 1;
+      if (typeof window.Swiper === 'function' || tries > 40) {
+        clearInterval(timer);
+        var queue = waiters.splice(0, waiters.length);
+        queue.forEach(function (cb) { try { cb(); } catch (_) {} });
+      }
+    }, 50);
+    document.querySelectorAll('script[src*="swiper"]').forEach(function (script) {
+      script.addEventListener('load', function () {
+        var queue = waiters.splice(0, waiters.length);
+        queue.forEach(function (cb) { try { cb(); } catch (_) {} });
+      }, {once: true});
+    });
   }
 
   function init(root) {
     var old = states.get(root);
     if (old) {
       syncPagination(old);
-      paint(old);
+      if (!initSwiper(old)) paint(old);
       return;
     }
     if (editing() || root.closest('[data-ki-motion="off"]')) return;
@@ -232,9 +340,9 @@
       controls: null,
       pagination: null,
       bullets: [],
+      instance: null,
       index: 0,
       destroyed: false,
-      frame: 0,
       cleanups: []
     };
     states.set(root, state);
@@ -251,47 +359,31 @@
     if (state.prev) listen(state, state.prev, 'click', function () { step(state, -1); });
     if (state.next) listen(state, state.next, 'click', function () { step(state, 1); });
 
-    var pending = 0;
-    function requestPaint() {
-      if (pending || state.destroyed) return;
-      pending = requestAnimationFrame(function () {
-        pending = 0;
-        paint(state);
-      });
-    }
-    listen(state, root, 'scroll', requestPaint, {passive: true});
-    listen(state, window, 'resize', function () {
-      syncPagination(state);
-      requestPaint();
-    }, {passive: true});
-    listen(state, reduce, 'change', requestPaint);
+    listen(state, reduce, 'change', function () {
+      if (state.instance && !state.instance.destroyed) {
+        state.instance.params.speed = speed();
+        state.instance.update();
+      }
+    });
 
     root.addEventListener('keydown', function (event) {
       if (event.target.closest('a,input,textarea,select,button')) return;
-      var nextIndex = event.key === 'ArrowRight' ? state.index + 1
-        : event.key === 'ArrowLeft' ? state.index - 1
+      var nextIndex = event.key === 'ArrowRight' ? realIndex(state) + 1
+        : event.key === 'ArrowLeft' ? realIndex(state) - 1
         : event.key === 'Home' ? 0
-        : event.key === 'End' ? items(state).length - 1
+        : event.key === 'End' ? originals(state).length - 1
         : null;
       if (nextIndex === null) return;
       event.preventDefault();
-      select(state, nextIndex);
+      if (event.key === 'ArrowRight') step(state, 1);
+      else if (event.key === 'ArrowLeft') step(state, -1);
+      else select(state, nextIndex);
     });
     if (!root.hasAttribute('tabindex')) root.setAttribute('tabindex', '0');
 
-    if ('ResizeObserver' in window) {
-      state.resize = new ResizeObserver(function () {
-        syncPagination(state);
-        requestPaint();
-      });
-      state.resize.observe(root);
-      var first = items(state)[0];
-      if (first) state.resize.observe(first);
-    }
-
-    paint(state);
-    state.cleanups.push(function () {
-      if (pending) cancelAnimationFrame(pending);
+    whenSwiperReady(function () {
+      if (state.destroyed) return;
+      if (!initSwiper(state)) paint(state);
     });
   }
 
@@ -322,16 +414,18 @@
   function destroy() {
     states.forEach(function (state) {
       state.destroyed = true;
-      if (state.resize) state.resize.disconnect();
+      destroySwiper(state);
       state.cleanups.forEach(function (cleanup) { cleanup(); });
       state.root.removeAttribute('data-ki-team-slider');
+      state.root.classList.remove('swiper', 'is--team');
+      if (state.track) state.track.classList.remove('swiper-wrapper');
       if (state.controls && state.controls.parentNode) state.controls.parentNode.removeChild(state.controls);
     });
     states.clear();
   }
 
   window.KitownAbout = {
-    version: '1.2.1',
+    version: '1.3.0',
     config: config,
     refresh: refresh,
     destroy: destroy,

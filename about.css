@@ -1,16 +1,22 @@
-/* Kitown — About motion, v1.2.1. Load after style.css and native Webflow CSS.
+/* Kitown — About motion, v1.3.0. Load after style.css and native Webflow CSS.
    Layout, typography, spacing and breakpoints stay on native Webflow classes. */
 
-/* Team snap slider — hide scrollbar, keep native overflow for arrow scrolling. */
-[data-animation="team-marquee"][data-ki-team-slider="true"] {
-  scroll-snap-type:x mandatory;
-  scrollbar-width:none;
-  -ms-overflow-style:none;
+/* Infinite team Swiper — keep authored card widths, hide native scroll. */
+[data-animation="team-marquee"][data-ki-team-slider="true"].swiper {
+  overflow:hidden;
+  scroll-snap-type:none;
 }
-[data-animation="team-marquee"][data-ki-team-slider="true"]::-webkit-scrollbar { display:none; }
 [data-animation="team-marquee"][data-ki-team-slider="true"]:focus-visible {
   outline:.125rem solid var(--_colors---main,#083a42);
   outline-offset:.25rem;
+}
+[data-animation="team-marquee"][data-ki-team-slider="true"] .team--list.swiper-wrapper {
+  width:auto;
+  box-sizing:content-box;
+}
+[data-animation="team-marquee"][data-ki-team-slider="true"] .team--item.swiper-slide {
+  scroll-snap-align:none;
+  height:auto;
 }
 
 .team--controls {
@@ -182,7 +188,9 @@
   [data-animation="team-card"] .team--meta,
   .team--arrow,
   .team--arrow-mark,
-  .team--arrow-copy { transition:none; }
+  .team--arrow-copy,
+  .pagination--wrapper.is--team .pagination--item,
+  .pagination--wrapper.is--team .pagination--dot::before { transition:none; }
   [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
 }
 @media print {
