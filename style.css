@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.25. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.26. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -144,6 +144,9 @@
      .navbar[data-ki-nav] {
        z-index:1000;
      }
+     .navbar[data-ki-nav][data-menu-open="true"] {
+       overflow:hidden;
+     }
      .navbar[data-ki-nav] .menu--trigger {
        z-index:5;
        width:auto; min-width:auto; height:auto;
@@ -183,19 +186,32 @@
      .navbar[data-ki-nav][data-menu-open="true"] .container--nav {
        z-index:2; position:relative;
        max-width:none; width:100%;
+       padding-left:0 !important; padding-right:0 !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
+       --ki-menu-inset:var(--_sizes---page-padding,1.25rem);
        position:fixed; inset:0; z-index:2;
-       display:flex; flex-flow:column; justify-content:center; align-items:flex-start;
+       display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
        width:100%; height:100dvh; max-width:none;
-       padding:5.5rem var(--_sizes---page-padding,1.25rem) 2rem;
+       padding:5.5rem var(--ki-menu-inset) 2rem;
+       overflow:hidden;
        grid-template-columns:none !important; grid-template-rows:none !important;
        gap:.15rem; color:#fff; text-align:left !important;
      }
+     /* Same inset as the links — don't keep the closed-nav pin left. */
      .navbar[data-ki-nav] .nav--menu.is--open .nav--brand,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--brand {
        position:fixed; z-index:4;
+       top:1.25rem !important;
+       left:var(--ki-menu-inset,var(--_sizes---page-padding,1.25rem)) !important;
+       right:auto !important;
+     }
+     .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
+       position:fixed; z-index:5;
+       top:1.25rem !important;
+       right:var(--ki-menu-inset,var(--_sizes---page-padding,1.25rem)) !important;
+       left:auto !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left,
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
