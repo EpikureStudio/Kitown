@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.49. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.51. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.49';
+    var VERSION = '1.5.51';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -1122,6 +1122,16 @@
             item.style.transform = '';
           });
         }
+        // Match open-menu CSS: current link = 1, others = .5.
+        // Direct targets (Get in touch .btn) must end dimmed — wrappers stay at 1
+        // so child link opacity compounds correctly.
+        function staggerEndOpacity(el) {
+          var link = el.matches('a[href]') ? el : el.querySelector('a[href]');
+          var current = !!(link && (link.getAttribute('aria-current') === 'page' || link.classList.contains('w--current')));
+          if (current) return 1;
+          if (el.matches('a.btn, a.button')) return 0.5;
+          return 1;
+        }
         function setOpen(value, restoreFocus, instant) {
           value = Boolean(value && mobile.matches);
           if (value === open && !(instant && visible)) return;
@@ -1194,7 +1204,7 @@
             }, 0);
             if (staggerTargets.length) {
               menuTimeline.to(staggerTargets, {
-                opacity: 1,
+                opacity: function (i, target) { return staggerEndOpacity(target); },
                 y: 0,
                 duration: duration * 0.55,
                 stagger: 0.07,
