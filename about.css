@@ -1,10 +1,17 @@
-/* Kitown — About motion, v1.1.0. Load after style.css and native Webflow CSS.
+/* Kitown — About motion, v1.1.1. Load after style.css and native Webflow CSS.
    Layout, typography, spacing and breakpoints stay on native Webflow classes. */
    [data-animation="team-marquee"][data-ki-marquee-ready="true"] {
      overflow:hidden; scroll-snap-type:none; cursor:grab; touch-action:pan-y;
    }
    [data-animation="team-marquee"][data-ki-marquee-dragging="true"] {
      cursor:grabbing; user-select:none;
+   }
+   /* Freeze portrait hover/focus chrome while dragging so cards stay aligned. */
+   [data-animation="team-marquee"][data-ki-marquee-dragging="true"] [data-animation="team-card"] .image--absolute100 {
+     filter:grayscale(1);
+   }
+   [data-animation="team-marquee"][data-ki-marquee-dragging="true"] [data-animation="team-card"] .team--meta {
+     opacity:0; transform:translateY(.375rem);
    }
    [data-animation="team-marquee"][data-ki-marquee-ready="true"] .team--list { will-change:transform; }
    .team--toggle[hidden] { display:none; }

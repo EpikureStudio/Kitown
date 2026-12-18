@@ -1,4 +1,4 @@
-/* Kitown — About runtime, v1.1.0.
+/* Kitown — About runtime, v1.1.1.
    Uses native Web Animations, as does script.js; no new library or Swiper instance.
    Editable CMS items stay in place. Only decorative, inaccessible loop copies are added.
    Team marquee: infinite RTL autoplay, free drag, pause on hover. */
@@ -165,6 +165,12 @@
         if (!state.root.hasAttribute('data-ki-marquee-ready')) return;
         if (event.pointerType === 'mouse' && event.button !== 0) return;
         if (event.target.closest('a,button,input,select,textarea,[data-ki-team-toggle]')) return;
+        // Prevent focus on tabindex cards — focusin would clearLoop + scrollIntoView and jump the row.
+        event.preventDefault();
+        if (document.activeElement && state.root.contains(document.activeElement) &&
+            typeof document.activeElement.blur === 'function') {
+          document.activeElement.blur();
+        }
         state.dragging = true;
         state.dragMoved = false;
         state.pointerId = event.pointerId;
@@ -208,6 +214,7 @@
         state.dragMoved = false;
       }, true);
       listen(state,root,'focusin',function (event) {
+        if (state.dragging) return;
         // Restore the original CMS row for keyboard navigation. Focus never lands on loop copies.
         clearLoop(state); root.setAttribute('data-ki-marquee-mode','manual');
         var card=event.target.closest('.team--item');
@@ -268,7 +275,7 @@
         state.cleanups.forEach(function (cleanup) { cleanup(); });
       });states.clear();
     }
-    window.KitownAbout={version:'1.1.0',config:config,refresh:refresh,destroy:destroy,
+    window.KitownAbout={version:'1.1.1',config:config,refresh:refresh,destroy:destroy,
       get marqueeCount(){return states.size;},get errors(){return errors.slice();}};
     function start(){if(started) return;started=true;refresh();}
     if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',start,{once:true});else start();
