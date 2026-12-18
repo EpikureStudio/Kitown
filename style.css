@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.27. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.28. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -146,6 +146,8 @@
      }
      .navbar[data-ki-nav][data-menu-open="true"] {
        overflow:hidden;
+       /* Drop Webflow navbar padding so fixed overlay inset is the only edge. */
+       padding-left:0 !important; padding-right:0 !important;
      }
      .navbar[data-ki-nav] .menu--trigger {
        z-index:5;
@@ -186,50 +188,59 @@
      .navbar[data-ki-nav][data-menu-open="true"] .container--nav {
        z-index:2; position:relative;
        max-width:none; width:100%;
-       padding-left:0 !important; padding-right:0 !important;
+       margin:0 !important;
+       padding:0 !important;
      }
+     /*
+       One shared inset for logo, links, legal, social.
+       Do NOT use --_sizes---page-padding here: it stays 5rem on .navbar
+       (the 1.25rem override lives on .main-wrapper only) and pushed everything center.
+       1.75rem / 3rem match Webflow's own mobile / tablet navbar padding.
+     */
      .navbar[data-ki-nav] .nav--menu.is--open,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
-       --ki-menu-inset:var(--_sizes---page-padding,1.25rem);
+       --ki-menu-inset:3rem;
        position:fixed; inset:0; z-index:2;
        display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
        width:100%; height:100dvh; max-width:none;
-       padding:5.25rem var(--ki-menu-inset) 2rem;
+       padding:5.25rem var(--ki-menu-inset) 2rem !important;
        overflow:hidden;
        grid-template-columns:none !important; grid-template-rows:none !important;
-       gap:0; color:#fff; text-align:left !important;
+       gap:0 !important; color:#fff; text-align:left !important;
      }
      /* Same inset as the links — don't keep the closed-nav pin left. */
      .navbar[data-ki-nav] .nav--menu.is--open .nav--brand,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--brand {
-       position:fixed; z-index:4;
-       top:1.25rem !important;
-       left:var(--ki-menu-inset,var(--_sizes---page-padding,1.25rem)) !important;
+       position:fixed !important; z-index:4;
+       top:1.5rem !important;
+       left:var(--ki-menu-inset) !important;
        right:auto !important;
+       margin:0 !important; padding:0 !important;
      }
      .navbar[data-ki-nav][data-menu-open="true"] .menu--trigger {
-       position:fixed; z-index:5;
-       top:1.25rem !important;
-       right:var(--ki-menu-inset,var(--_sizes---page-padding,1.25rem)) !important;
+       position:fixed !important; z-index:5;
+       top:1.5rem !important;
+       right:var(--ki-menu-inset) !important;
        left:auto !important;
+       margin:0 !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left,
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--left,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
-       display:flex; flex-flow:column; justify-content:flex-start; align-items:flex-start;
-       align-self:flex-start; width:100%; max-width:100%;
-       margin-left:0 !important; margin-right:0 !important;
+       display:flex !important; flex-flow:column; justify-content:flex-start; align-items:flex-start;
+       align-self:stretch; width:100%; max-width:none;
+       margin:0 !important; padding:0 !important;
        gap:.55rem; text-align:left !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right,
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu--right {
-       margin-top:.55rem;
+       margin-top:.55rem !important;
      }
      .navbar[data-ki-nav] .nav--menu.is--open .button--wrapper,
      .navbar[data-ki-nav][data-menu-open="true"] .button--wrapper {
        display:flex !important; justify-content:flex-start !important; align-items:flex-start !important;
-       width:100%; margin:0 !important; text-align:left !important;
+       width:100%; margin:0 !important; padding:0 !important; text-align:left !important;
      }
     /* Primary nav links only — title case, large type, not a pill CTA. */
     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--left .button,
@@ -281,18 +292,22 @@
      }
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-meta {
        display:flex; flex-flow:column; align-items:flex-start;
-       margin-top:auto; width:100%; gap:1.25rem;
-       padding-top:2rem;
+       align-self:stretch; margin-top:auto; margin-left:0 !important;
+       width:100%; gap:1.25rem;
+       padding:2rem 0 0 !important;
      }
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-legal {
-       display:flex; flex-flow:column; align-items:flex-start; gap:.35rem;
+       display:flex; flex-flow:column; align-items:flex-start;
+       margin:0 !important; padding:0 !important; gap:.35rem;
      }
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-legal-link {
        color:#fff; text-decoration:none;
+       margin:0 !important; padding:0 !important;
        font-size:.9375rem; font-weight:400; line-height:1.3em;
      }
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social {
-       display:flex; flex-flow:row; align-items:center; gap:.5rem;
+       display:flex; flex-flow:row; align-items:center;
+       margin:0 !important; padding:0 !important; gap:.5rem;
      }
      .navbar[data-ki-nav][data-menu-open="true"] .nav--menu-social .social--link {
        display:inline-flex; align-items:center; justify-content:center;
@@ -306,6 +321,12 @@
      .navbar[data-ki-nav][data-menu-open="true"].is--scrolled {
        background-color:transparent !important; box-shadow:none !important;
        -webkit-backdrop-filter:none !important; backdrop-filter:none !important;
+     }
+   }
+   @media screen and (max-width:47.9375rem) {
+     .navbar[data-ki-nav] .nav--menu.is--open,
+     .navbar[data-ki-nav][data-menu-open="true"] .nav--menu {
+       --ki-menu-inset:1.75rem;
      }
    }
    /* Keyboard states also work without hover or motion. */
