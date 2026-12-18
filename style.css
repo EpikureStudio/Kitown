@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.5.42. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.43. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -116,7 +116,7 @@
      backdrop-filter:blur(1.25rem);
      box-shadow:0rem .0625rem 0rem rgba(8,58,66,.08);
    }
-   /* Dark ink only on menu links — leave the CTA .btn on its authored colors. */
+   /* Dark ink only on menu links — leave the CTA .btn on its authored colors (desktop). */
    .navbar[data-ki-nav].is--scrolled .nav--menu {
      color:#083a42;
    }
@@ -126,10 +126,72 @@
    .navbar[data-ki-nav].is--scrolled .menu--trigger {
      color:#083a42;
    }
+   /* Navbar link roll: lh 1.5 so labels aren’t clipped. */
+   .navbar[data-ki-nav] .button--text,
+   .navbar[data-ki-nav] .button--label-mask {
+     line-height:1.5;
+   }
+   .navbar[data-ki-nav] [data-ki-button-mode="roll"] [data-ki-link] {
+     line-height:1.5;
+     text-shadow:0 1.5em 0 currentColor;
+   }
+   @media (hover:hover) and (pointer:fine) {
+     .navbar[data-ki-nav] [data-ki-button-mode="roll"]:hover [data-ki-link] {
+       transform:translateY(-1.5em);
+     }
+   }
+   .navbar[data-ki-nav] [data-ki-button-mode="roll"][data-ki-hover="true"] [data-ki-link] {
+     transform:translateY(-1.5em);
+   }
    .nav--intro-mask { overflow:clip; }
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--left,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu--right,
    [data-ki-nav][data-ki-menu-state="closing"] .nav--menu-links { pointer-events:none; }
+
+   /* Tablet open menu: Get in touch matches Home / About text links. */
+   @media screen and (max-width:61.9375rem) {
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu--right .btn {
+       background:transparent !important;
+       border:0 !important;
+       border-radius:0 !important;
+       box-shadow:none !important;
+       padding:0 !important;
+       color:inherit !important;
+       letter-spacing:0 !important;
+       text-transform:none !important;
+       white-space:normal !important;
+       width:max-content !important;
+       height:auto !important;
+       font-size:1.5rem !important;
+       font-weight:500;
+       line-height:1.5 !important;
+       justify-content:flex-start !important;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn_contain,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu--right .btn_contain {
+       line-height:1.5;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn_circle,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu--right .btn_circle {
+       display:none !important;
+     }
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right .btn_text,
+     .navbar[data-ki-nav] .nav--menu.is--open .nav--menu--right [data-ki-link],
+     .navbar[data-ki-nav].is--menu-visible .nav--menu--right .btn_text,
+     .navbar[data-ki-nav].is--menu-visible .nav--menu--right [data-ki-link] {
+       font-size:inherit !important;
+       font-weight:inherit !important;
+       letter-spacing:0 !important;
+       text-transform:none !important;
+       line-height:1.5 !important;
+       text-shadow:0 1.5em 0 currentColor;
+     }
+     .navbar[data-ki-nav].is--scrolled.is--menu-visible .nav--menu .btn,
+     .navbar[data-ki-nav].is--scrolled .nav--menu.is--open .btn {
+       color:inherit !important;
+     }
+   }
 
    /* Menu / Close roulette only — layout/colors stay on Webflow. */
    .menu--label-mask {
