@@ -1,18 +1,18 @@
-/* Kitown — Home runtime, v1.5.3.
+/* Kitown — Home runtime, v1.5.4.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
-   Editorial big/small images swap on click with a FLIP ease.
+   Editorial big/small images crossfade on click (BBF projects-style opacity).
    Portfolio arrows get a BBF-style exit-right / enter-left mark+copy wrap.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.3';
+    var VERSION = '1.5.4';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
     var config = Object.assign({sliderDuration: 650, sliderGap: 0.5,
       processScale: 0.94, processTilt: 5, processShade: 0.16, processSmoothness: 0.14,
-      imageSwapDuration: 0.7}, window.KitownHomeConfig || {});
+      imageSwapDuration: 0.5}, window.KitownHomeConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var desktop = window.matchMedia('(min-width: 62rem)');
     var sliders = new Map(), processes = new Map(), figures = new WeakSet(), swaps = new WeakSet(), errors = [];
@@ -260,20 +260,19 @@
         else to.removeAttribute(name);
       });
     }
-    function placeClone(source, rect) {
-      var clone = source.cloneNode(true);
-      clone.removeAttribute('data-animation');
-      clone.removeAttribute('id');
-      clone.setAttribute('aria-hidden', 'true');
-      clone.classList.add('editorial--swap-clone');
-      Object.assign(clone.style, {
-        position: 'fixed', left: rect.left + 'px', top: rect.top + 'px',
-        width: rect.width + 'px', height: rect.height + 'px',
-        margin: '0', transformOrigin: '0 0', objectFit: 'cover',
-        zIndex: '40', pointerEvents: 'none', borderRadius: getComputedStyle(source.parentElement || source).borderRadius
+    function fadeLayer(host, source) {
+      var layer = source.cloneNode(true);
+      layer.removeAttribute('data-animation');
+      layer.removeAttribute('id');
+      layer.setAttribute('aria-hidden', 'true');
+      layer.classList.add('editorial--fade-layer');
+      Object.assign(layer.style, {
+        position: 'absolute', inset: '0', width: '100%', height: '100%',
+        margin: '0', objectFit: 'cover', opacity: '0', pointerEvents: 'none',
+        borderRadius: 'inherit', zIndex: '1'
       });
-      document.body.appendChild(clone);
-      return clone;
+      host.appendChild(layer);
+      return layer;
     }
     function initImageSwaps() {
       document.querySelectorAll('[data-ki-image-swap], .image-wrapper.is--editorial').forEach(function (root) {
@@ -308,45 +307,27 @@
             finishSwap();
             return;
           }
-          var fromMain = main.getBoundingClientRect();
-          var fromThumb = thumb.getBoundingClientRect();
-          var cloneMain = placeClone(main, fromMain);
-          var cloneThumb = placeClone(thumb, fromThumb);
-          cloneThumb.style.borderRadius = getComputedStyle(detail).borderRadius;
-          cloneMain.style.borderRadius = getComputedStyle(root).borderRadius;
-          main.style.opacity = '0';
-          thumb.style.opacity = '0';
-          var duration = Math.max(0.35, Math.min(1.4, Number(config.imageSwapDuration) || 0.7)) * 1000;
+          var duration = Math.max(0.25, Math.min(1.2, Number(config.imageSwapDuration) || 0.5)) * 1000;
           var ease = 'cubic-bezier(0.16, 1, 0.3, 1)';
-          var dxMain = fromThumb.left - fromMain.left;
-          var dyMain = fromThumb.top - fromMain.top;
-          var sxMain = fromThumb.width / Math.max(1, fromMain.width);
-          var syMain = fromThumb.height / Math.max(1, fromMain.height);
-          var dxThumb = fromMain.left - fromThumb.left;
-          var dyThumb = fromMain.top - fromThumb.top;
-          var sxThumb = fromMain.width / Math.max(1, fromThumb.width);
-          var syThumb = fromMain.height / Math.max(1, fromThumb.height);
+          var nextMain = fadeLayer(root, thumb);
+          var nextThumb = fadeLayer(detail, main);
           var pending = 2;
           function done() {
             pending -= 1;
             if (pending > 0) return;
             swapSources();
-            main.style.opacity = '';
-            thumb.style.opacity = '';
-            cloneMain.remove();
-            cloneThumb.remove();
+            nextMain.remove();
+            nextThumb.remove();
             finishSwap();
           }
-          var animMain = cloneMain.animate([
-            {transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: getComputedStyle(root).borderRadius},
-            {transform: 'translate(' + dxMain + 'px, ' + dyMain + 'px) scale(' + sxMain + ', ' + syMain + ')',
-              borderRadius: getComputedStyle(detail).borderRadius}
-          ], {duration: duration, easing: ease, fill: 'forwards'});
-          var animThumb = cloneThumb.animate([
-            {transform: 'translate(0px, 0px) scale(1, 1)', borderRadius: getComputedStyle(detail).borderRadius},
-            {transform: 'translate(' + dxThumb + 'px, ' + dyThumb + 'px) scale(' + sxThumb + ', ' + syThumb + ')',
-              borderRadius: getComputedStyle(root).borderRadius}
-          ], {duration: duration, easing: ease, fill: 'forwards'});
+          var animMain = nextMain.animate(
+            [{opacity: 0}, {opacity: 1}],
+            {duration: duration, easing: ease, fill: 'forwards'}
+          );
+          var animThumb = nextThumb.animate(
+            [{opacity: 0}, {opacity: 1}],
+            {duration: duration, easing: ease, fill: 'forwards'}
+          );
           animMain.onfinish = done;
           animThumb.onfinish = done;
           animMain.oncancel = done;

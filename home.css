@@ -1,7 +1,9 @@
-/* Kitown — Home motion, v1.5.3. Load after style.css and the existing Swiper CSS.
+/* Kitown — Home motion, v1.5.4. Load after style.css and the existing Swiper CSS.
    Background parallax CSS lives in style.css (OH Architecture scrub model).
    Swiper dots use the same ease as button indicators: cubic-bezier(.16,1,.3,1).
-   Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left). */
+   Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left).
+   Editorial image swap is a BBF-style opacity crossfade. */
+  [data-ki-image-swap] { position:relative; }
   [data-ki-image-swap] .editorial--detail {
     cursor:pointer;
     z-index:2;
@@ -19,7 +21,7 @@
   [data-ki-image-swap][data-ki-image-swap-busy="true"] .editorial--detail {
     pointer-events:none;
   }
-  .editorial--swap-clone {
+  .editorial--fade-layer {
     display:block; object-fit:cover; overflow:hidden;
   }
   [data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
