@@ -1,9 +1,10 @@
-/* Kitown — common motion, v1.3.9. Load after native Webflow CSS.
+/* Kitown — common motion, v1.3.10. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
    Button hover matches OH Architecture: vertical text roll + filled dot at scale 0.6,
    with cubic-bezier(0.16, 1, 0.3, 1) over 0.545s.
-   Dot uses transform (not the scale property) and CSS :hover so it does not jitter. */
+   Dot uses transform (not the scale property) and CSS :hover so it does not jitter.
+   Border color is left alone on hover — only the fill animates. */
    .button--label-mask {
      display:inline-block; position:relative; overflow:clip; vertical-align:top; line-height:inherit;
    }
@@ -18,8 +19,7 @@
      transform-origin:center;
      transition:
        transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1),
-       background-color .3s cubic-bezier(.16,1,.3,1),
-       border-color .3s cubic-bezier(.16,1,.3,1);
+       background-color .3s cubic-bezier(.16,1,.3,1);
    }
    /* Pointer hover via :hover; keyboard via data-ki-hover from script.js. */
    @media (hover:hover) and (pointer:fine) {
@@ -28,13 +28,13 @@
        transform:translateY(-100%);
      }
      [data-ki-button]:hover [data-ki-button-icon] {
-       background-color:currentColor; border-color:currentColor; transform:scale(.6);
+       background-color:currentColor; transform:scale(.6);
      }
    }
    [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-inner,
    [data-ki-button-mode="roll"][data-ki-hover="true"] .button--label-copy { transform:translateY(-100%); }
    [data-ki-button][data-ki-hover="true"] [data-ki-button-icon] {
-     background-color:currentColor; border-color:currentColor; transform:scale(.6);
+     background-color:currentColor; transform:scale(.6);
    }
    /* CTA cards are shared components. Keep the arrow mask available on every page. */
    [data-ki-cta-link] { transition:box-shadow .45s ease; }
