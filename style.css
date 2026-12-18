@@ -1,4 +1,4 @@
-/* Kitown — common motion, v1.4.0. Load after native Webflow CSS.
+/* Kitown — common motion, v1.5.0. Load after native Webflow CSS.
    Layout and responsive dimensions are authored on Webflow classes/variants.
    Content remains visible when JavaScript is unavailable.
 
@@ -7,7 +7,9 @@
    - Dot: scale(0.6) + background fill (border-color never transitions)
    - Ease: cubic-bezier(0.16, 1, 0.3, 1)  [= OH --animation-secondary]
    - Timing: transform 0.545s, fill 0.3s
-   Ink for the dot is pinned on --ki-indicator-ink so stroke + fill stay identical. */
+   Ink for the dot is pinned on --ki-indicator-ink so stroke + fill stay identical.
+
+   Background parallax matches OH /process: 110% media, ±200px scrub, overflow clip. */
    .button--label-mask {
      display:inline-block; position:relative; overflow:hidden; vertical-align:top; line-height:1em;
    }
@@ -131,9 +133,41 @@
    }
    /* Keep the focus ring visible around a white-on-teal social control. */
    [data-ki-footer] .social--link:focus-visible { outline-color:#083a42; }
-   
-   
-   
+
+   /* OH Architecture process parallax — desktop only (JS gates <768px). */
+   [data-animation="parallax"][data-ki-parallax-ready="true"] {
+     overflow:hidden;
+   }
+   [data-animation="parallax"][data-ki-parallax-ready="true"] > img,
+   [data-animation="parallax"][data-ki-parallax-ready="true"] [data-ki-parallax-media],
+   [data-animation="parallax"][data-ki-parallax-ready="true"] .vimeo-bg__iframe-wrapper,
+   [data-animation="parallax"][data-ki-parallax-ready="true"] .vimeo-bg__placeholder,
+   [data-animation="parallax"][data-ki-parallax-ready="true"] img.image--absolute100 {
+     height:110%;
+     top:-5%;
+     bottom:auto;
+     will-change:transform;
+     transform:translate3d(0, var(--ki-parallax-y, 0px), 0);
+   }
+   @media (prefers-reduced-motion:reduce) {
+     [data-animation="parallax"][data-ki-parallax-ready="true"] > img,
+     [data-animation="parallax"][data-ki-parallax-ready="true"] [data-ki-parallax-media],
+     [data-animation="parallax"][data-ki-parallax-ready="true"] .vimeo-bg__iframe-wrapper,
+     [data-animation="parallax"][data-ki-parallax-ready="true"] .vimeo-bg__placeholder,
+     [data-animation="parallax"][data-ki-parallax-ready="true"] img.image--absolute100 {
+       height:100%; top:0; bottom:0; transform:none; will-change:auto;
+     }
+   }
+   @media print {
+     [data-animation="parallax"][data-ki-parallax-ready="true"] > img,
+     [data-animation="parallax"][data-ki-parallax-ready="true"] [data-ki-parallax-media],
+     [data-animation="parallax"][data-ki-parallax-ready="true"] .vimeo-bg__iframe-wrapper,
+     [data-animation="parallax"][data-ki-parallax-ready="true"] .vimeo-bg__placeholder,
+     [data-animation="parallax"][data-ki-parallax-ready="true"] img.image--absolute100 {
+       height:100%; top:0; bottom:0; transform:none; will-change:auto;
+     }
+   }
+
    /* The loader layout is native Webflow. Only runtime visibility is external.
       Loading script.js synchronously in head avoids a pre-intro content flash. */
    html[data-intro-state="pending"] [data-animation="load-nav"],

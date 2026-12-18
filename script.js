@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.4.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
-   Standalone external file: includes navbar open/close, keyboard focus, skip link
-   and Vimeo. No companion inline JavaScript is required. Remove the former inline block. */
+/* Kitown — common runtime, v1.5.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+   Standalone external file: includes navbar open/close, keyboard focus, skip link,
+   Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.4.0';
+    var VERSION = '1.5.0';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -13,11 +13,14 @@
       duration: 1, delay: 0, stagger: 0.0625, distance: 1.5,
       start: 88, buttonDuration: 0.545, footerDuration: 1.05,
       navDuration: 1, navDelay: 0.1, navStagger: 0.0625,
-      footerStagger: 0.12, menuDuration: 0.65, menuIconDuration: 0.5, loaderDuration: 1.6, loaderExit: 0.35, loaderScale: 0.2, loaderTimeout: 8, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)', debug: false
+      footerStagger: 0.12, menuDuration: 0.65, menuIconDuration: 0.5, loaderDuration: 1.6, loaderExit: 0.35, loaderScale: 0.2, loaderTimeout: 8, counterDuration: 1.6, textStart: 80, textEase: 'cubic-bezier(0.16, 1, 0.35, 1)', easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      /* OH Architecture process parallax: ±200px scrub, desktop ≥768px. */
+      parallaxDistance: 200, parallaxSmoothness: 0, debug: false
     };
     var config = Object.assign({}, defaults, window.KitownMotionConfig || {});
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var hover = window.matchMedia('(hover: hover) and (pointer: fine)');
+    var desktopParallax = window.matchMedia('(min-width: 768px)');
     var active = new Set();
     var textSplits = new Map(), counterStates = new Map(), counters = new WeakSet();
     var navIntros = new Map();
@@ -25,8 +28,9 @@
     var buttons = new WeakSet(), reveals = new WeakSet(), footers = new WeakSet();
     var navs = new WeakSet(), skips = new WeakSet(), videos = new WeakSet();
     var waitingVideos = new WeakMap();
+    var parallaxes = new Map();
     var pending = new Map(), observers = new Map(), cleanups = [];
-    var booted = false, queued = false, sdkPromise;
+    var booted = false, queued = false, sdkPromise, pendingParallax = 0, lastParallaxFrame = 0;
     var errors = [];
     var introQueue = [], loaderState = null, loaderDone = false, loaderWatchdog = 0;
     var introPrepared = false, introStarted = false, introAborted = false;
@@ -574,6 +578,97 @@
         if (hook === 'load') afterIntro(play); else observe(el,play);
       });
     }
+    function parallaxAttr(el, name, fallback) {
+      var raw = el.getAttribute(name);
+      if (raw === null || raw === '') return fallback;
+      var value = Number(raw);
+      return Number.isFinite(value) ? value : fallback;
+    }
+    function parallaxMedia(root) {
+      var marked = Array.from(root.querySelectorAll('[data-ki-parallax-media]'));
+      if (marked.length) return marked;
+      var vimeo = Array.from(root.querySelectorAll('.vimeo-bg__iframe-wrapper, .vimeo-bg__placeholder'));
+      if (vimeo.length) return vimeo;
+      var direct = Array.from(root.children).filter(function (child) { return child.tagName === 'IMG'; });
+      if (direct.length) return direct;
+      return Array.from(root.querySelectorAll('img.image--absolute100, img[data-animation="image"]')).slice(0, 4);
+    }
+    function paintParallax(state, value) {
+      var px = value.toFixed(2) + 'px';
+      if (px === state.lastValue) return;
+      state.lastValue = px;
+      state.media.forEach(function (el) { el.style.setProperty('--ki-parallax-y', px); });
+    }
+    function resetParallax(state) {
+      state.enabled = false; state.current = 0; state.lastValue = null; state.range = 0;
+      state.root.removeAttribute('data-ki-parallax-ready');
+      state.media.forEach(function (el) { el.style.removeProperty('--ki-parallax-y'); });
+    }
+    function updateParallax(state, elapsed, instant) {
+      if (!state.enabled || !state.root.isConnected || document.hidden) return false;
+      if (loaderState && !loaderState.done) return false;
+      var bounds = state.root.getBoundingClientRect();
+      // OH ScrollTrigger start "top bottom" → end "bottom top"
+      var progress = Math.max(0, Math.min(1, (window.innerHeight - bounds.top) / (window.innerHeight + bounds.height)));
+      var target = -state.range + progress * 2 * state.range;
+      var visible = bounds.bottom >= 0 && bounds.top <= window.innerHeight;
+      var smoothness = parallaxAttr(state.root, 'data-parallax-smoothness', config.parallaxSmoothness);
+      smoothness = Math.max(0, Math.min(0.6, smoothness));
+      var alpha = instant || !visible || !smoothness ? 1 : 1 - Math.exp(-elapsed / (smoothness * 1000));
+      state.current += (target - state.current) * alpha;
+      var busy = visible && Math.abs(target - state.current) >= 0.05;
+      if (!busy) state.current = target;
+      paintParallax(state, state.current);
+      return busy;
+    }
+    function measureParallax(state) {
+      if (document.hidden) return;
+      var previous = state.current, wasEnabled = state.enabled;
+      resetParallax(state);
+      if (reduce.matches || editing() || state.root.closest('[data-ki-motion="off"]')) return;
+      if (!desktopParallax.matches) return;
+      var bounds = state.root.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      state.media = parallaxMedia(state.root).filter(function (el) { return el.isConnected; });
+      if (!state.media.length) return;
+      var distance = parallaxAttr(state.root, 'data-parallax-distance', config.parallaxDistance);
+      state.range = Math.max(0, Math.min(600, distance));
+      if (!state.range) return;
+      state.root.setAttribute('data-ki-parallax-ready', 'true');
+      state.enabled = true;
+      if (wasEnabled) state.current = Math.max(-state.range, Math.min(state.range, previous));
+      if (updateParallax(state, 16, !wasEnabled)) onParallaxScroll();
+    }
+    function initParallaxes(scope) {
+      q(scope, '[data-animation="parallax"]').forEach(function (root) {
+        if (parallaxes.has(root) || disabled(root)) return;
+        var media = parallaxMedia(root);
+        if (!media.length) return;
+        var state = {root: root, media: media, enabled: false, current: 0, range: 0, lastValue: null};
+        parallaxes.set(root, state);
+        measureParallax(state);
+        if ('ResizeObserver' in window) {
+          state.observer = new ResizeObserver(function () { measureParallax(state); });
+          state.observer.observe(root);
+          cleanups.push(function () { if (state.observer) state.observer.disconnect(); });
+        }
+      });
+    }
+    function parallaxFrame(time) {
+      pendingParallax = 0;
+      var elapsed = lastParallaxFrame ? Math.min(64, time - lastParallaxFrame) : 16;
+      lastParallaxFrame = time;
+      var busy = false;
+      parallaxes.forEach(function (state) { if (updateParallax(state, elapsed, false)) busy = true; });
+      if (busy) pendingParallax = requestAnimationFrame(parallaxFrame);
+      else lastParallaxFrame = 0;
+    }
+    function onParallaxScroll() {
+      if (!pendingParallax) pendingParallax = requestAnimationFrame(parallaxFrame);
+    }
+    function measureAllParallaxes() {
+      parallaxes.forEach(function (state) { safely('parallax measurement', function () { measureParallax(state); }); });
+    }
     function initButtons(scope) {
       q(scope, '[data-ki-button]').forEach(function (button) {
         if (buttons.has(button) || disabled(button)) return;
@@ -1055,12 +1150,20 @@
     function refresh(scope) {
       if (!booted) return;
       scope = scope && scope.querySelectorAll ? scope : document;
+      parallaxes.forEach(function (state, root) {
+        if (!root.isConnected || root.getAttribute('data-animation') !== 'parallax') {
+          resetParallax(state);
+          if (state.observer) state.observer.disconnect();
+          parallaxes.delete(root);
+        }
+      });
       safely('navigation', function () { initNavigation(scope); });
       safely('Vimeo', function () { initVideos(scope); });
       safely('buttons', function () { initButtons(scope); });
       safely('counters', function () { initCounters(scope); });
       safely('footer', function () { initFooters(scope); });
       safely('texts and images', function () { initReveals(scope); });
+      safely('parallax', function () { initParallaxes(scope); });
     }
     function boot() {
       if (booted) return;
@@ -1073,7 +1176,13 @@
         refresh(); introPrepared = true; startIntro();
         document.dispatchEvent(new CustomEvent('kitown:motion-ready'));
       });
-      window.addEventListener('resize', refreshObserverGeometry, {passive:true});
+      window.addEventListener('scroll', onParallaxScroll, {passive: true});
+      window.addEventListener('resize', function () {
+        refreshObserverGeometry();
+        measureAllParallaxes();
+      }, {passive:true});
+      desktopParallax.addEventListener('change', measureAllParallaxes);
+      document.addEventListener('kitown:loading-complete', measureAllParallaxes);
       if (document.fonts && document.fonts.addEventListener) document.fonts.addEventListener('loadingdone', reflowTexts);
       if ('MutationObserver' in window) {
         var mo = new MutationObserver(function (mutations) {
@@ -1098,7 +1207,8 @@
         Array.from(counterStates.values()).forEach(function (state) { state.finish(); }); active.clear();
         pending.forEach(function (play) { safely('reduced motion', play); });
         pending.clear(); observers.forEach(function (observer) { observer.disconnect(); });
-      }
+        parallaxes.forEach(function (state) { resetParallax(state); });
+      } else measureAllParallaxes();
       document.dispatchEvent(new CustomEvent('kitown:motion-change', {detail: {reduced: reduce.matches}}));
     });
     document.addEventListener('kitown:refresh', function () { refresh(); });
@@ -1111,7 +1221,8 @@
       get loading() { return !!(loaderState && !loaderState.done); },
       finishLoading: finishLoader,
       get activeAnimations() { return active.size; },
-      get activeCounters() { return counterStates.size; }
+      get activeCounters() { return counterStates.size; },
+      get parallaxCount() { return parallaxes.size; }
     };
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once: true});
     else boot();

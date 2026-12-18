@@ -1,13 +1,5 @@
-/* Kitown — Home motion, v1.5.0. Load after style.css and the existing Swiper CSS. */
-/* Editorial inset: preserve the native frame, corners and absolute placement.
-   Individual translate stays independent of the existing image reveal. */
-   [data-animation="parallax"][data-ki-parallax-ready="true"] > img {
-    height:calc(100% + var(--ki-parallax-bleed,0rem));
-    top:calc(var(--ki-parallax-bleed,0rem) / -2);
-    bottom:auto;
-    translate:0 var(--ki-parallax-y,0rem);
-    will-change:translate;
-  }
+/* Kitown — Home motion, v1.5.1. Load after style.css and the existing Swiper CSS.
+   Background parallax CSS lives in style.css (OH Architecture scrub model). */
   [data-ki-slider] .swiper-wrapper { transition-timing-function:cubic-bezier(.22,1,.36,1); }
   [data-ki-slider] [data-ki-slide-image] { transition:scale .9s cubic-bezier(.22,1,.36,1); }
   [data-ki-slider] .portfolio--overlay { transition:opacity .8s cubic-bezier(.22,1,.36,1); }
@@ -54,9 +46,6 @@
     }
   }
   @media (prefers-reduced-motion:reduce) {
-    [data-animation="parallax"][data-ki-parallax-ready="true"] > img {
-      height:100%; top:0rem; bottom:0rem; translate:none; will-change:auto;
-    }
     [data-ki-slider] .swiper-wrapper,[data-ki-slider] [data-ki-slide-image],
     [data-ki-slider] .portfolio--overlay,[data-ki-slider] .portfolio--bottom,
     [data-ki-slider] [data-ki-pagination-item],[data-ki-slider] [data-ki-pagination-dot],
@@ -68,12 +57,8 @@
     [data-ki-process-item],[data-ki-process-media],[data-ki-process-image] { transform:none; clip-path:none; }
   }
   @media print {
-    [data-animation="parallax"][data-ki-parallax-ready="true"] > img {
-      height:100%; top:0rem; bottom:0rem; translate:none; will-change:auto;
-    }
     [data-ki-process] [data-ki-process-item] { position:static !important; transform:none !important; }
     [data-ki-process] [data-ki-process-item]::after { display:none; }
   }
-  
+
   /* Shared CTA effects live in style.css, including on About. */
-  
