@@ -1,0 +1,70 @@
+/* Kitown — Portfolio template, v1.0.0.
+   Layout and typography are native Webflow classes. Load after style.css.
+   Shared buttons, text reveals, footer and mobile menu stay in script.js. */
+
+   [data-project-template] { --project-motion-duration: .65s; --project-ease: cubic-bezier(.22,1,.36,1); }
+   [data-project-template] [hidden] { display: none !important; }
+   [data-project-template] .project--hero-frame > img { object-fit: cover; }
+   /* The currently hosted common CSS forces all navbars fixed. Scope this
+      exception to the project template; its native Project variant matches it. */
+   @media screen and (min-width: 992px) {
+     [data-project-template] .navbar[data-ki-nav] { position: absolute; }
+   }
+   @media screen and (max-width: 991px) {
+     [data-project-template] .navbar[data-ki-nav] { position: fixed; }
+   }
+   
+   [data-project-template] [data-project-prev],
+   [data-project-template] [data-project-next],
+   [data-project-template] [data-project-page],
+   [data-project-template] [data-project-lightbox-prev],
+   [data-project-template] [data-project-lightbox-next] {
+     -webkit-tap-highlight-color: transparent;
+     transition: opacity .25s ease, background-color .25s ease, color .25s ease;
+   }
+   [data-project-template] [aria-disabled="true"] { opacity: .38; cursor: default; }
+   [data-project-template] [data-project-page] { position: relative; }
+   /* Larger hit area leaves the small Figma dot and its spacing unchanged. */
+   [data-project-template] [data-project-page]::before { content: ""; position: absolute; inset: -.5rem; }
+   [data-project-template] [data-project-page] .project--pagination-dot {
+     transition: transform .3s var(--project-ease), background-color .3s ease, box-shadow .3s ease;
+   }
+   [data-project-template] [data-project-page][aria-current="true"] .project--pagination-dot {
+     box-shadow: 0rem 0rem 0rem .1875rem rgba(255,255,255,.3);
+     transform: scale(1.15);
+   }
+   [data-project-template] :is([data-project-prev],[data-project-next],[data-project-page],
+     [data-project-open],[data-project-close],[data-project-lightbox-prev],
+     [data-project-lightbox-next],[data-project-map-link]):focus-visible {
+     outline: .125rem solid #046f7a; outline-offset: .25rem;
+   }
+   [data-project-template] .project--lightbox :focus-visible { outline-color: #fff; }
+   [data-project-template] [data-project-open] > img {
+     transition: transform var(--project-motion-duration) var(--project-ease), filter var(--project-motion-duration) ease;
+   }
+   @media (hover: hover) and (pointer: fine) {
+     [data-project-template] :is([data-project-prev],[data-project-next]):not([aria-disabled="true"]):hover {
+       background-color: #083a42; color: #fff;
+     }
+     [data-project-template] [data-project-page]:hover .project--pagination-dot { transform: scale(1.5); }
+     [data-project-template] [data-project-open]:hover > img { transform: scale(1.035); filter: brightness(.96); }
+   }
+   [data-project-template] .project--gallery-grid.is--single { grid-template-columns: minmax(0,1fr); }
+   [data-project-template] .project--gallery-grid.is--single > [data-project-open] { grid-column: 1 / -1; }
+   [data-project-template] .project--metrics-row.is--single { grid-template-columns: minmax(0,1fr); }
+   [data-project-template] .project--split.is--image-only { grid-template-columns: minmax(0,1fr); }
+   [data-project-template] .project--split.is--copy-only { grid-template-columns: minmax(0,1fr); }
+   [data-project-template] .project--split.is--copy-only .project--before-copy { max-width: 42rem; }
+   [data-project-template] .project--map-embed iframe { display: block; width: 100%; height: 100%; border: 0rem; }
+   [data-project-template] .project--lightbox:not([open]) { display: none; }
+   [data-project-template] .project--lightbox[open] { position: fixed; inset: 0rem; z-index: 2147483000; }
+   [data-project-template] .project--lightbox::backdrop { background-color: rgba(4,20,24,.8); }
+   [data-project-template] .project--lightbox-image { user-select: none; }
+   @media (prefers-reduced-motion: reduce) {
+     [data-project-template] { --project-motion-duration: 0s; }
+     [data-project-template] :is([data-project-prev],[data-project-next],[data-project-page],
+       [data-project-lightbox-prev],[data-project-lightbox-next]) { transition: none; }
+     [data-project-template] .project--pagination-dot { transition: none; }
+     [data-project-template] [data-project-open]:hover > img { transform: none; filter: none; }
+   }
+   
