@@ -1,4 +1,4 @@
-/* Kitown — Home runtime, v1.5.6.
+/* Kitown — Home runtime, v1.5.7.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
    Editorial big/small images crossfade on click (BBF projects-style opacity).
@@ -6,7 +6,7 @@
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.6';
+    var VERSION = '1.5.7';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -50,8 +50,52 @@
       }
       if (!state.positions.length) state.positions = [0];
     }
+    // Webflow renders Collection List inside a .w-dyn-list wrapper. Swiper
+    // requires the track as a direct child of its viewport, not a nested list.
+    // Keep all CMS-rendered cards, their links and the editable source intact.
+    function prepareTrack(root, track) {
+      if (track.parentElement === root) return null;
+      var shell = track.parentElement;
+      if (!shell || shell.parentElement !== root) return null;
+      var marker = document.createComment('Kitown CMS track');
+      shell.insertBefore(marker, track);
+      root.insertBefore(track, shell);
+      shell.setAttribute('data-ki-slider-collection-shell', '');
+      return function () {
+        if (marker.parentNode) marker.replaceWith(track);
+        shell.removeAttribute('data-ki-slider-collection-shell');
+      };
+    }
+    function ensureBullets(state, count) {
+      var pagination = state.pagination;
+      if (!pagination) return;
+      while (state.bullets.length < count) {
+        var bullet = state.bullets[0] ?
+          state.bullets[0].cloneNode(true) : document.createElement('div');
+        if (!state.bullets.length) {
+          bullet.className = 'pagination--item';
+          bullet.setAttribute('data-ki-pagination-item', '');
+          var dot = document.createElement('div');
+          dot.className = 'pagination--dot';
+          dot.setAttribute('data-ki-pagination-dot', '');
+          dot.setAttribute('aria-hidden', 'true');
+          bullet.appendChild(dot);
+        }
+        bullet.removeAttribute('id');
+        bullet.querySelectorAll('[id]').forEach(function (node) { node.removeAttribute('id'); });
+        bullet.setAttribute('data-ki-pagination-generated', '');
+        pagination.appendChild(bullet);
+        state.bullets.push(bullet);
+      }
+      state.bullets.forEach(function (bullet, i) {
+        bullet.setAttribute('role', 'button');
+        bullet.setAttribute('data-ki-pagination-index', String(i));
+      });
+      pagination.hidden = count <= 1;
+    }
     function paint(state, index, beginning, end, locked, currentSlide) {
       var count = state.positions.length;
+      ensureBullets(state, count);
       index = Math.max(0, Math.min(count - 1, index || 0));
       state.index = index;
       state.currentSlide = Math.max(0,Math.min(state.slides.length - 1,currentSlide || 0));
@@ -121,17 +165,6 @@
       paint(state, index, instance.isBeginning, instance.isEnd, instance.isLocked, instance.activeIndex);
       animateSlide(state, state.currentSlide);
     }
-    function flattenCollectionList(root) {
-      // Swiper 14 resolves the wrapper via elementChildren(el), not querySelector —
-      // so .swiper-wrapper must be a direct child. Webflow Collection Lists nest it
-      // inside .w-dyn-list even when that node uses display:contents.
-      var collection = root.querySelector(':scope > .w-dyn-list, :scope > .portfolio--collection');
-      if (!collection) return;
-      var wrapper = collection.querySelector(':scope > .swiper-wrapper, :scope > [data-ki-slider-track]');
-      if (!wrapper) return;
-      root.insertBefore(wrapper, collection);
-      collection.remove();
-    }
     function destroyBrokenSwiper(root) {
       var existing = root && root.swiper;
       if (!existing) return null;
@@ -142,9 +175,7 @@
     }
     function initSwiper(state) {
       if (state.instance && !state.instance.destroyed && state.instance.wrapperEl) return;
-      flattenCollectionList(state.root);
-      state.slides = Array.from(state.root.querySelectorAll('[data-ki-slide]'));
-      if (typeof window.Swiper !== 'function') { initFallback(state); return; }
+      if (typeof window.Swiper !== 'function' || state.track.parentElement !== state.root) { initFallback(state); return; }
       var selected = state.index;
       if (state.fallbackCleanup) { state.fallbackCleanup(); state.fallbackCleanup = null; }
       state.outer.removeAttribute('data-ki-slider-fallback');
@@ -160,11 +191,13 @@
             slideLabelMessage: 'Residence {{index}} of {{slidesLength}}'}
         });
       } catch (error) {
-        state.instance = null;
+        destroyBrokenSwiper(state.root); state.instance = null;
         initFallback(state);
         return;
       }
-      if (!state.instance || !state.instance.wrapperEl) { initFallback(state); return; }
+      if (!state.instance || !state.instance.wrapperEl) {
+        destroyBrokenSwiper(state.root); state.instance = null; initFallback(state); return;
+      }
       if (state.instance.navigation && state.instance.navigation.destroy) state.instance.navigation.destroy();
       if (state.instance.keyboard && state.instance.keyboard.disable) state.instance.keyboard.disable();
       if (state.instance.params.loop && state.instance.loopDestroy) state.instance.loopDestroy();
@@ -182,7 +215,7 @@
       state.instance.on('beforeResize', state.beforeResize);
       state.instance.update();
       syncPositions(state);
-      state.instance.slideTo(Math.min(selected,state.positions.length - 1),0,false); moved(state);
+      select(state, Math.min(selected,state.positions.length - 1), true);
     }
     function initFallback(state) {
       if (state.fallbackCleanup) return;
@@ -212,94 +245,86 @@
       syncPositions(state);
       index = Math.max(0, Math.min(state.positions.length - 1, index));
       if (state.instance && !state.instance.destroyed) {
-        state.instance.slideTo(index, instant ? 0 : speed(state)); moved(state); return;
+        // Swiper's final bounded snap can be between slide starts. Explicitly
+        // select the last slide there so the final dot always reaches the end.
+        var target = index === state.positions.length - 1 && index > 0 ?
+          state.slides.length - 1 : nearest(state.slidePositions, state.positions[index]);
+        state.instance.slideTo(target, instant ? 0 : speed(state)); moved(state); return;
       }
       state.root.scrollTo({left:state.positions[index],behavior:reduce.matches || instant ? 'auto' : 'smooth'});
       if (state.fallbackUpdate) state.fallbackUpdate();
     }
-    function bindBullet(state, bullet, index) {
-      bullet.setAttribute('role', 'button');
-      bullet.setAttribute('tabindex', '0');
-      bullet.setAttribute('data-ki-pagination-item', '');
-      if (!bullet.querySelector('[data-ki-pagination-dot],.pagination--dot')) {
-        var dot = document.createElement('div');
-        dot.className = 'pagination--dot';
-        dot.setAttribute('aria-hidden', 'true');
-        dot.setAttribute('data-ki-pagination-dot', '');
-        bullet.appendChild(dot);
-      }
-      bullet.addEventListener('click', function () { if (!bullet.hidden) select(state, index); });
-      bullet.addEventListener('keydown', function (event) {
-        if (!bullet.hidden && (event.key === 'Enter' || event.key === ' ')) {
-          event.preventDefault();
-          select(state, index);
-        }
-      });
-    }
-    function syncPagination(state) {
-      var host = state.outer.querySelector('[data-ki-pagination]');
-      if (!host) return;
-      // One bullet per snap stop (slidesPerView:auto can show several cards at once).
-      var needed = Math.max((state.positions && state.positions.length) || 0, 1);
-      if (needed === 1 && state.slides.length > 1) needed = state.slides.length;
-      var bullets = Array.from(host.querySelectorAll('[data-ki-pagination-item]'));
-      var template = bullets[0];
-      while (bullets.length < needed && template) {
-        var clone = template.cloneNode(true);
-        clone.classList.remove('is--active');
-        clone.removeAttribute('aria-current');
-        clone.hidden = false;
-        host.appendChild(clone);
-        bullets.push(clone);
-      }
-      state.bullets = bullets;
-      bullets.forEach(function (bullet, index) {
-        if (bullet.getAttribute('data-ki-pagination-bound') === 'true') return;
-        bullet.setAttribute('data-ki-pagination-bound', 'true');
-        bindBullet(state, bullet, index);
-      });
+    function destroySlider(state) {
+      if (state.observer) state.observer.disconnect();
+      if (state.fallbackCleanup) state.fallbackCleanup();
+      if (state.controlsCleanup) state.controlsCleanup();
+      if (state.instance && !state.instance.destroyed) state.instance.destroy(true, true);
+      state.bullets.filter(function (bullet) { return bullet.hasAttribute('data-ki-pagination-generated'); })
+        .forEach(function (bullet) { bullet.remove(); });
+      if (state.restoreTrack && state.track.isConnected && state.outer.contains(state.track)) state.restoreTrack();
+      state.outer.removeAttribute('data-ki-slider-fallback');
+      state.outer.style.removeProperty('--ki-slider-gap');
     }
     function initSliders() {
       document.querySelectorAll('[data-ki-slider]').forEach(function (outer) {
         if (outer.closest('[data-ki-motion="off"]') || editing()) return;
-        var known = sliders.get(outer);
-        if (known) {
-          known.slides = Array.from(known.root.querySelectorAll('[data-ki-slide]'));
-          initSwiper(known);
-          syncPagination(known);
-          moved(known);
-          return;
-        }
         var root = outer.querySelector('[data-ki-swiper]');
-        if (!root) return;
-        var slides = Array.from(root.querySelectorAll('[data-ki-slide]'));
-        if (!slides.length) return;
-        var state = {outer: outer, root: root, slides: slides,
+        var track = root && root.querySelector('[data-ki-slider-track]');
+        var slides = track ? Array.from(track.children).filter(function (item) { return item.matches('[data-ki-slide]'); }) : [];
+        var known = sliders.get(outer);
+        if (known && (root !== known.root || track !== known.track ||
+            slides.length !== known.slides.length || slides.some(function (slide, i) { return slide !== known.slides[i]; }))) {
+          destroySlider(known); sliders.delete(outer); known = null;
+        }
+        outer.toggleAttribute('data-ki-slider-empty', !slides.length);
+        if (!root || !track || !slides.length) return;
+        if (known) { initSwiper(known); if (known.fallbackUpdate) known.fallbackUpdate(); else moved(known); return; }
+        var restoreTrack = prepareTrack(root, track);
+        // If a future layout nests the CMS list more deeply, do not initialize
+        // Swiper against an invalid structure: native overflow remains usable.
+        var state = {outer: outer, root: root, track: track, slides: slides, restoreTrack: restoreTrack,
           prev: outer.querySelector('[data-portfolio-prev]'), next: outer.querySelector('[data-portfolio-next]'),
+          pagination: outer.querySelector('[data-ki-pagination]'),
           bullets: Array.from(outer.querySelectorAll('[data-ki-pagination-item]')), revealed: new WeakSet(), index: 0,
           currentSlide:0,positions:[0],slidePositions:[0]};
         sliders.set(outer, state);
         function prev() { select(state, state.index - 1); }
         function next() { select(state, state.index + 1); }
-        if (state.prev) state.prev.addEventListener('click', prev);
-        if (state.next) state.next.addEventListener('click', next);
-        enhanceArrow(state.prev);
-        enhanceArrow(state.next);
-        state.controlsCleanup = function () {
-          if (state.prev) state.prev.removeEventListener('click', prev);
-          if (state.next) state.next.removeEventListener('click', next);
-        };
-        outer.addEventListener('keydown', function (event) {
-          if (event.target.closest('a,input,textarea,select')) return;
+        function paginationItem(event) {
+          var target = event.target;
+          var bullet = target && target.closest ? target.closest('[data-ki-pagination-item]') : null;
+          return bullet && state.pagination && state.pagination.contains(bullet) && !bullet.hidden ? bullet : null;
+        }
+        function activate(event) {
+          var bullet = paginationItem(event);
+          if (!bullet) return;
+          event.preventDefault(); select(state, Number(bullet.getAttribute('data-ki-pagination-index')));
+        }
+        function keydown(event) {
+          var bullet = paginationItem(event);
+          if (bullet && (event.key === 'Enter' || event.key === ' ')) { activate(event); return; }
+          // Do not hijack a project link, its keyboard activation or a form.
+          if (event.target.closest('a,input,textarea,select,[contenteditable="true"]')) return;
           var index = event.key === 'ArrowRight' ? state.index + 1 : event.key === 'ArrowLeft' ? state.index - 1 :
             event.key === 'Home' ? 0 : event.key === 'End' ? state.positions.length - 1 : null;
           if (index === null) return;
           event.preventDefault(); select(state, index);
-          if (event.target.matches('[data-ki-pagination-item]') && state.bullets[state.index]) state.bullets[state.index].focus();
-        });
-        syncPagination(state);
+          if (bullet && state.bullets[state.index] && !state.bullets[state.index].hidden)
+            state.bullets[state.index].focus();
+        }
+        if (state.prev) state.prev.addEventListener('click', prev);
+        if (state.next) state.next.addEventListener('click', next);
+        enhanceArrow(state.prev);
+        enhanceArrow(state.next);
+        if (state.pagination) state.pagination.addEventListener('click', activate);
+        outer.addEventListener('keydown', keydown);
+        state.controlsCleanup = function () {
+          if (state.prev) state.prev.removeEventListener('click', prev);
+          if (state.next) state.next.removeEventListener('click', next);
+          if (state.pagination) state.pagination.removeEventListener('click', activate);
+          outer.removeEventListener('keydown', keydown);
+        };
         initSwiper(state);
-        syncPagination(state);
         if ('IntersectionObserver' in window) {
           state.observer = new IntersectionObserver(function (entries) {
             entries.forEach(function (entry) { if (entry.isIntersecting) animateSlide(state, slides.indexOf(entry.target)); });
@@ -520,10 +545,7 @@
       // CMS removals release observers, maps and owned Swiper instances.
       sliders.forEach(function (state, root) {
         if (root.isConnected) return;
-        if (state.observer) state.observer.disconnect();
-        if (state.fallbackCleanup) state.fallbackCleanup();
-        if (state.controlsCleanup) state.controlsCleanup();
-        if (state.instance && !state.instance.destroyed) state.instance.destroy(true, true);
+        destroySlider(state);
         sliders.delete(root);
       });
       processes.forEach(function (state, root) {
@@ -545,7 +567,7 @@
         var mo = new MutationObserver(function (mutations) {
           var changed = mutations.some(function (mutation) {
             return Array.from(mutation.addedNodes).concat(Array.from(mutation.removedNodes)).some(function (node) {
-              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial') || node.querySelector('[data-ki-slider],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial'));
+              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-slide],[data-ki-slider-track],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial') || node.querySelector('[data-ki-slider],[data-ki-slide],[data-ki-slider-track],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial'));
             });
           });
           if (changed && !queued) { queued = true; requestAnimationFrame(function () { queued = false; refresh(); }); }
@@ -561,4 +583,5 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once: true});
     else boot();
   })();
+  
   
