@@ -1,4 +1,4 @@
-/* Kitown — Portfolio template, v1.0.0.
+/* Kitown — Portfolio template, v1.1.0.
    Depends on the already-used Swiper bundle; never loads GSAP or another runtime.
    Native CMS fields and shared data-animation hooks remain editable in Webflow. */
    (function () {
@@ -48,32 +48,32 @@
     }
     function optionalContent(root) {
       var address = text(root.querySelector('#project-map-address'));
-      root.querySelectorAll('.project--location,#project-location').forEach(function (label) {
+      root.querySelectorAll('.project--hero-copy > .body--15,#project-location').forEach(function (label) {
         if (!text(label) && address) { label.classList.remove('w-dyn-bind-empty'); label.textContent = address; }
       });
-      root.querySelectorAll('.project--secondary-metric').forEach(function (card) { show(card, !!text(card.querySelector('.project--field-value'))); });
-      var intro = root.querySelector('[data-project-section="intro"]');
+      root.querySelectorAll('.project--secondary-metric').forEach(function (card) { show(card, !!text(card.querySelector('.body--15, .project--field-value'))); });
+      var intro = root.querySelector('.section.is--project-intro');
       if (intro) {
         show(intro.querySelector('#project-intro'), !!text(intro.querySelector('#project-intro')));
         show(intro, !!text(intro.querySelector('#project-intro')) || !!intro.querySelector('.project--secondary-metric:not([hidden])'));
       }
-      var feature = root.querySelector('[data-project-section="feature"]');
+      var feature = root.querySelector('.section.is--project-feature');
       if (feature) show(feature, image(feature.querySelector('img')));
-      var metrics = root.querySelector('[data-project-section="metrics"]');
+      var metrics = root.querySelector('.section.is--project-metrics');
       if (metrics) {
         var cards = Array.from(metrics.querySelectorAll('.project--metric'));
-        cards.forEach(function (card) { show(card, !!text(card.querySelector('.project--metric-value'))); });
+        cards.forEach(function (card) { show(card, !!text(card.querySelector('[id^="metric-"], .project--metric-value'))); });
         var count = cards.filter(function (card) { return !card.hidden; }).length;
         show(metrics, count > 0);
         var row = metrics.querySelector('.project--metrics-row');
         if (row) row.classList.toggle('is--single', count === 1);
       }
-      var galleryIntro = root.querySelector('[data-project-section="gallery-intro"]');
+      var galleryIntro = root.querySelector('.section.is--project-gallery-intro');
       if (galleryIntro) show(galleryIntro, !!text(galleryIntro.querySelector('#gallery-intro')));
-      var timeline = root.querySelector('[data-project-section="timeline"]');
+      var timeline = root.querySelector('.section.is--project-timeline');
       if (timeline) {
         timeline.querySelectorAll('.project--timeline-item').forEach(function (row) {
-          show(row, !!text(row.querySelector('.is--project-timeline')));
+          show(row, !!text(row.querySelector('[id^="timeline-copy-"]')) || !!text(row.querySelector('[id^="timeline-year-"]')));
         });
         show(timeline, !!timeline.querySelector('.project--timeline-item:not([hidden])'));
       }
@@ -87,7 +87,18 @@
       if (!container) return;
       var all = Array.from(container.querySelectorAll('[data-project-slide]'));
       var originalDots = Array.from(region.querySelectorAll('[data-project-page]'));
-      var removed = [];
+      var removed = [], generatedDots = [];
+      var pagination = region.querySelector('.project--pagination');
+      if (pagination && originalDots.length) {
+        while (originalDots.length < all.length) {
+          var dot = originalDots[0].cloneNode(true);
+          dot.removeAttribute('id');
+          dot.setAttribute('data-project-page', String(originalDots.length));
+          pagination.appendChild(dot); originalDots.push(dot); generatedDots.push(dot);
+        }
+      }
+      originalDots.slice(all.length).forEach(function (dot) { show(dot, false); });
+      state.destroyers.push(function () { generatedDots.forEach(function (dot) { dot.remove(); }); });
       var slides = all.filter(function (slide, i) {
         var valid = image(slide.querySelector('img'));
         show(slide, valid); show(originalDots[i], valid);
@@ -102,7 +113,7 @@
       var dots = originalDots.filter(function (dot) { return !dot.hidden; });
       var prev = region.querySelector('[data-project-prev]'), next = region.querySelector('[data-project-next]');
       var status = region.querySelector('[data-project-slider-status]'), slider = null, active = 0;
-      var before = region.closest('[data-project-section="before"]');
+      var before = region.closest('.section.is--project-before');
       var copy = before && before.querySelector('.project--before-copy');
       var hasCopy = copy && (!!text(copy.querySelector('#project-before-title')) || !!text(copy.querySelector('#before-copy')));
       show(region, slides.length > 0); show(copy, !!hasCopy);
@@ -162,10 +173,10 @@
       paint();
     }
     function initGallery(root, state) {
-      var section = root.querySelector('[data-project-section="gallery"]');
+      var section = root.querySelector('.section.is--project-gallery');
       if (!section) return;
       var cards = Array.from(section.querySelectorAll('[data-project-open]')).filter(function (card) {
-        var valid = image(card.querySelector('img')); show(card, valid); return valid;
+        var valid = image(card.querySelector('img')); show(card.closest('.w-dyn-item') || card, valid); return valid;
       });
       show(section, cards.length > 0);
       var grid = section.querySelector('.project--gallery-grid');
@@ -214,12 +225,14 @@
       state.destroyers.push(function () { hide(); restore(); });
     }
     function initMap(root) {
-      var section = root.querySelector('[data-project-section="map"]');
+      var section = root.querySelector('.section.is--project-map');
       if (!section) return;
-      var address = text(section.querySelector('#project-map-address'));
-      var embed = section.querySelector('[data-project-map]'), link = section.querySelector('[data-project-map-link]');
+      var address = text(section.querySelector('#project-map-address')) || text(root.querySelector('#project-location'));
+      var embed = section.querySelector('.project--map-embed'), link = section.querySelector('.project--map-link');
       show(section, !!address && !!embed);
       if (!address || !embed) return;
+      var caption = section.querySelector('#project-map-address');
+      if (caption && !text(caption)) { caption.classList.remove('w-dyn-bind-empty'); caption.textContent = address; }
       var url = new URL('https://www.google.com/maps');
       url.searchParams.set('q', address); url.searchParams.set('z', String(config.mapZoom));
       url.searchParams.set('hl', config.mapLanguage); url.searchParams.set('output', 'embed');
@@ -259,11 +272,10 @@
     on(window, 'pageshow', refresh);
     on(window, 'load', refresh, { once: true });
     window.KitownProject = {
-      version: '1.0.0', config: config, errors: errors, refresh: refresh,
+      version: '1.1.0', config: config, errors: errors, refresh: refresh,
       rebuild: function () { roots.forEach(function (state, root) { detach(root, state); }); refresh(); },
       destroy: function () { roots.forEach(function (state, root) { detach(root, state); }); cleanups.forEach(function (fn) { fn(); }); delete window.KitownProject; },
       get sliderCount() { return Array.from(roots.values()).filter(function (state) { return !!state.slider; }).length; }
     };
     if (document.readyState === 'loading') on(document, 'DOMContentLoaded', boot, { once: true }); else boot();
   })();
-  
