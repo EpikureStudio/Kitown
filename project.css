@@ -1,4 +1,4 @@
-/* Kitown — Portfolio template, v1.1.0.
+/* Kitown — Portfolio template, v1.2.0.
    Layout and typography remain native Webflow classes.
    Load after style.css. Shared animations and menu remain in script.js. */
    [data-project-template] {
@@ -15,38 +15,71 @@
     [data-project-template] .navbar[data-ki-nav] { position: fixed; }
   }
   
-  [data-project-template] :is([data-project-prev],[data-project-next],[data-project-page],
-    [data-project-lightbox-prev],[data-project-lightbox-next]) {
-    -webkit-tap-highlight-color: transparent;
-    transition: opacity .25s ease, background-color .25s ease, color .25s ease;
+  /* Reuse the native Home classes; same timing, shape and disabled state. */
+  [data-project-template] .portfolio--arrow { text-decoration:none; -webkit-tap-highlight-color:transparent; }
+  [data-project-template] .pagination--wrapper { flex-wrap:wrap; min-width:0; }
+  [data-project-template] .pagination--item { flex-shrink:0; cursor:pointer; transition:color .3s cubic-bezier(.16,1,.3,1); }
+  [data-project-template] .pagination--dot,
+  [data-project-template] .pagination--dot.is--active {
+    position:relative; display:block; width:.5rem; height:.5rem;
+    background-color:transparent !important; border:0 !important;
+    border-radius:999rem; scale:none; transform:none;
   }
-  [data-project-template] [aria-disabled="true"] { opacity: .38; cursor: default; }
-  [data-project-template] [data-project-page] { position: relative; }
-  [data-project-template] [data-project-page]::before {
-    content: ""; position: absolute; inset: -.5rem;
+  [data-project-template] .pagination--dot::before {
+    content:""; position:absolute; inset:0; box-sizing:border-box;
+    border-radius:999rem; border:.25rem solid currentColor;
+    transition:border-width .3s cubic-bezier(.16,1,.3,1), border-color .3s cubic-bezier(.16,1,.3,1);
   }
-  [data-project-template] .project--pagination-dot {
-    transition: transform .3s var(--project-ease), background-color .3s ease, box-shadow .3s ease;
-  }
-  [data-project-template] [data-project-page][aria-current="true"] .project--pagination-dot {
-    box-shadow: 0 0 0 .1875rem rgba(255,255,255,.3);
-    transform: scale(1.15);
-  }
-  [data-project-template] :is([data-project-prev],[data-project-next],[data-project-page],
-    [data-project-open],[data-project-close],[data-project-lightbox-prev],
-    [data-project-lightbox-next],.project--map-link):focus-visible {
-    outline: .125rem solid #046f7a; outline-offset: .25rem;
-  }
-  [data-project-template] .project--lightbox :focus-visible { outline-color: #fff; }
-  [data-project-template] [data-project-open] > img {
-    transition: transform var(--project-motion-duration) var(--project-ease), filter var(--project-motion-duration) ease;
-  }
-  @media (hover: hover) and (pointer: fine) {
-    [data-project-template] :is([data-project-prev],[data-project-next]):not([aria-disabled="true"]):hover {
-      background-color: #083a42; color: #fff;
+  [data-project-template] .pagination--dot.is--active::before { border-width:.125rem; }
+  /* Dots are over photographs/dark lightbox, so retain white contrast. */
+  [data-project-template] :is(.project--slider-controls,.project--lightbox-controls) .pagination--item { color:#e6eaea; }
+  [data-project-template] :is(.project--slider-controls,.project--lightbox-controls) .pagination--item.is--active { color:#fff; }
+  [data-project-template] .pagination--item:focus-visible { outline:.125rem solid #fff; outline-offset:.125rem; border-radius:999rem; }
+    [data-project-template] .portfolio--arrow {
+      position:relative; overflow:hidden;
+      transition:color .3s cubic-bezier(.16,1,.3,1),background-color .3s cubic-bezier(.16,1,.3,1),opacity .3s ease;
     }
-    [data-project-template] [data-project-page]:hover .project--pagination-dot { transform: scale(1.5); }
-    [data-project-template] [data-project-open]:hover > img { transform: scale(1.035); filter: brightness(.96); }
+    [data-project-template] .portfolio--arrow-mark,
+    [data-project-template] .portfolio--arrow-copy {
+      display:flex; width:100%; height:100%; align-items:center; justify-content:center;
+      transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
+    }
+    [data-project-template] .portfolio--arrow-copy {
+      position:absolute; inset:0rem; transform:translateX(-120%);
+    }
+    [data-project-template] .portfolio--arrow:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
+    [data-project-template] .portfolio--arrow:focus-visible .portfolio--arrow-mark { transform:translateX(120%); }
+    [data-project-template] .portfolio--arrow:focus-visible .portfolio--arrow-copy { transform:translateX(0%); }
+    [data-project-template] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
+      opacity:.3; background-color:#f2f4f4; color:#083a42; cursor:default; pointer-events:none;
+    }
+    /* Keep the copy parked off-canvas. transform:none stacked mark+copy and caused a double glyph. */
+    [data-project-template] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-mark {
+      transform:translateX(0%); transition:none;
+    }
+    [data-project-template] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-copy {
+      transform:translateX(-120%); transition:none;
+    }
+  
+  [data-project-template] .portfolio--arrow:focus-visible { outline-color:#fff; }
+  @media (hover:hover) and (pointer:fine) {
+    [data-project-template] .portfolio--arrow:not([aria-disabled="true"]):hover { background-color:#083a42; color:#fff; }
+    [data-project-template] .portfolio--arrow:not([aria-disabled="true"]):hover .portfolio--arrow-mark { transform:translateX(120%); }
+    [data-project-template] .portfolio--arrow:not([aria-disabled="true"]):hover .portfolio--arrow-copy { transform:translateX(0%); }
+    [data-project-template] .pagination--item:hover { color:#fff; }
+    [data-project-template] .pagination--item:hover .pagination--dot::before { border-width:.125rem; }
+    [data-project-template] [data-project-open]:hover > img { transform:scale(1.035); filter:brightness(.96); }
+  }
+  [data-project-template] :is([data-project-open],[data-project-close],.project--map-link):focus-visible {
+    outline:.125rem solid #046f7a; outline-offset:.25rem;
+  }
+  [data-project-template] .project--lightbox :focus-visible { outline-color:#fff; }
+  [data-project-template] [data-project-open] > img {
+    transition:transform var(--project-motion-duration) var(--project-ease), filter var(--project-motion-duration) ease;
+  }
+  [data-project-template] .project--lightbox-controls { max-width:100%; gap:.5rem; }
+  @media (max-width:479px) {
+    [data-project-template] .project--slider-controls { left:1rem; bottom:.75rem; gap:.75rem; max-width:calc(100% - 2rem); }
   }
   [data-project-template] :is(.project--gallery-grid,.project--metrics-row).is--single {
     grid-template-columns: minmax(0,1fr);
@@ -68,10 +101,9 @@
   
   @media (prefers-reduced-motion: reduce) {
     [data-project-template] { --project-motion-duration: 0s; }
-    [data-project-template] :is([data-project-prev],[data-project-next],[data-project-page],
-      [data-project-lightbox-prev],[data-project-lightbox-next],.project--pagination-dot) {
-      transition: none;
-    }
+    [data-project-template] :is(.portfolio--arrow,.portfolio--arrow-mark,.portfolio--arrow-copy,.pagination--item,.pagination--dot), [data-project-template] .pagination--dot::before { transition:none; }
+    [data-project-template] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark { transform:none; }
+    [data-project-template] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:translateX(-120%); }
     [data-project-template] [data-project-open]:hover > img { transform: none; filter: none; }
   }
   

@@ -1,4 +1,4 @@
-/* Kitown — Portfolio template, v1.1.0.
+/* Kitown — Portfolio template, v1.2.0.
    Depends on the already-used Swiper bundle; never loads GSAP or another runtime.
    Native CMS fields and shared data-animation hooks remain editable in Webflow. */
    (function () {
@@ -46,6 +46,28 @@
         }
       }, false, bucket);
     }
+    // Shared Home control classes; keep CMS-specific hooks isolated.
+    function enhanceArrow(el) {
+      if (!el || el.querySelector('.portfolio--arrow-mark')) return;
+      var mark = document.createElement('span'), copy = document.createElement('span');
+      mark.className = 'portfolio--arrow-mark'; copy.className = 'portfolio--arrow-copy';
+      while (el.firstChild) mark.appendChild(el.firstChild);
+      copy.textContent = mark.textContent; copy.setAttribute('aria-hidden', 'true');
+      el.append(mark, copy);
+    }
+    function paintDot(dot, selected, label) {
+      dot.classList.toggle('is--active', selected);
+      dot.setAttribute('aria-current', String(selected));
+      dot.setAttribute('aria-label', label);
+      var mark = dot.querySelector('.pagination--dot, .project--pagination-dot');
+      if (mark) mark.classList.toggle('is--active', selected);
+    }
+    function makeDot() {
+      var item = document.createElement('div'), dot = document.createElement('div');
+      item.className = 'pagination--item'; item.setAttribute('role', 'button'); item.tabIndex = 0;
+      dot.className = 'pagination--dot'; dot.setAttribute('aria-hidden', 'true');
+      item.appendChild(dot); return item;
+    }
     function optionalContent(root) {
       var address = text(root.querySelector('#project-map-address'));
       root.querySelectorAll('.project--hero-copy > .body--15,#project-location').forEach(function (label) {
@@ -88,10 +110,10 @@
       var all = Array.from(container.querySelectorAll('[data-project-slide]'));
       var originalDots = Array.from(region.querySelectorAll('[data-project-page]'));
       var removed = [], generatedDots = [];
-      var pagination = region.querySelector('.project--pagination');
-      if (pagination && originalDots.length) {
+      var pagination = region.querySelector('.pagination--wrapper, .project--pagination');
+      if (pagination) {
         while (originalDots.length < all.length) {
-          var dot = originalDots[0].cloneNode(true);
+          var dot = originalDots.length ? originalDots[0].cloneNode(true) : makeDot();
           dot.removeAttribute('id');
           dot.setAttribute('data-project-page', String(originalDots.length));
           pagination.appendChild(dot); originalDots.push(dot); generatedDots.push(dot);
@@ -127,7 +149,7 @@
         active = Math.max(0, Math.min(index(), Math.max(0, slides.length - 1)));
         disabled(prev, active === 0); disabled(next, active >= slides.length - 1);
         dots.forEach(function (dot, i) {
-          dot.setAttribute('aria-current', String(i === active)); dot.setAttribute('aria-label', 'Show photo ' + (i + 1));
+          paintDot(dot, i === active, 'Show photo ' + (i + 1) + ' of ' + slides.length);
         });
         slides.forEach(function (slide, i) { slide.setAttribute('role', 'group'); slide.setAttribute('aria-roledescription', 'slide'); slide.setAttribute('aria-label', (i + 1) + ' of ' + slides.length); });
         if (status) status.textContent = slides.length ? 'Photo ' + (active + 1) + ' of ' + slides.length : '';
@@ -136,6 +158,7 @@
         if (!slides.length) return;
         i = Math.max(0, Math.min(i, slides.length - 1));
         if (slider && !slider.destroyed) slider.slideTo(i, reduced.matches ? 0 : config.sliderDuration);
+        else { active = i; slides.forEach(function (slide, j) { show(slide, i === j); }); }
         paint();
       }
       if (slides.length > 1) {
@@ -151,13 +174,10 @@
           state.destroyers.push(function () { if (slider && !slider.destroyed) slider.destroy(true, true); });
         }
       }
-      // Without Swiper, keep one valid photo visible and controls honestly disabled.
-      if (!slider && slides.length > 1) {
-        slides.slice(1).forEach(function (slide) { show(slide, false); });
-        dots.slice(1).forEach(function (dot) { show(dot, false); });
-        slides = slides.slice(0, 1); dots = dots.slice(0, 1);
-      }
+      // No Swiper: the controls still navigate through every valid CMS photo.
+      if (!slider && slides.length > 1) slides.forEach(function (slide, i) { show(slide, i === 0); });
       if (slider) { slider.on('slideChange', paint); state.destroyers.push(function () { if (!slider.destroyed) slider.off('slideChange', paint); }); }
+      enhanceArrow(prev); enhanceArrow(next);
       button(prev, function () { go(index() - 1); }, state.cleanups);
       button(next, function () { go(index() + 1); }, state.cleanups);
       dots.forEach(function (dot, i) {
@@ -189,12 +209,29 @@
       var status = dialog.querySelector('[data-project-lightbox-status]');
       if (!target || !close) return;
       var active = 0, trigger = null, oldOverflow = null, backdropPointer = false;
+      enhanceArrow(prev); enhanceArrow(next);
+      var pagination = document.createElement('div');
+      pagination.className = 'pagination--wrapper';
+      pagination.setAttribute('aria-label', 'Choose a gallery photo');
+      var dots = cards.map(function (_, i) {
+        var dot = makeDot(); pagination.appendChild(dot);
+        button(dot, function () { paint(i); }, state.cleanups);
+        return dot;
+      });
+      if (status && status.parentNode) {
+        status.parentNode.insertBefore(pagination, status);
+        status.classList.add('project--sr-only');
+      } else if (next && next.parentNode) next.parentNode.insertBefore(pagination, next);
+      state.destroyers.push(function () {
+        pagination.remove(); if (status) status.classList.remove('project--sr-only');
+      });
       function paint(i) {
         active = Math.max(0, Math.min(i, cards.length - 1));
         var source = cards[active].querySelector('img');
         target.src = source.currentSrc || source.getAttribute('src'); target.alt = source.alt || 'Residence photograph ' + (active + 1);
         target.removeAttribute('srcset'); target.loading = 'eager';
         disabled(prev, active === 0); disabled(next, active === cards.length - 1);
+        dots.forEach(function (dot, index) { paintDot(dot, index === active, 'Show gallery photo ' + (index + 1) + ' of ' + cards.length); });
         if (status) status.textContent = (active + 1) + ' / ' + cards.length;
       }
       function restore() {
@@ -215,7 +252,7 @@
       button(next, function () { paint(active + 1); }, state.cleanups);
       on(dialog, 'close', restore, false, state.cleanups);
       on(dialog, 'keydown', function (event) {
-        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') { event.preventDefault(); paint(active + (event.key === 'ArrowRight' ? 1 : -1)); }
+        if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { event.preventDefault(); paint(event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : active + (event.key === 'ArrowRight' ? 1 : -1)); if (pagination.contains(document.activeElement)) dots[active].focus(); }
       }, false, state.cleanups);
       on(dialog, 'pointerdown', function (event) { backdropPointer = event.target === dialog || event.target.classList.contains('project--lightbox-inner'); }, false, state.cleanups);
       on(dialog, 'click', function (event) {
