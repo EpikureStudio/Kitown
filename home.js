@@ -1,12 +1,13 @@
-/* Kitown — Home runtime, v1.5.7.
+/* Kitown — Home runtime, v1.5.9.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
    Editorial big/small images crossfade on click (BBF projects-style opacity).
    Portfolio arrows get a BBF-style exit-right / enter-left mark+copy wrap.
+   Process photos stay static; their gallery is available only in the native enlarged viewer.
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.7';
+    var VERSION = '1.5.9';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -16,6 +17,7 @@
     var reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     var desktop = window.matchMedia('(min-width: 62rem)');
     var sliders = new Map(), processes = new Map(), figures = new WeakSet(), swaps = new WeakSet(), errors = [];
+    var processGalleries = new Map(), processLightbox = null;
     var booted = false, queued = false, pendingScroll = 0;
     function motion() { return window.KitownMotion; }
     function editing() {
@@ -66,6 +68,31 @@
         shell.removeAttribute('data-ki-slider-collection-shell');
       };
     }
+    // Webflow Slots can emit a wrapper. Keep editable sources in place in the
+    // Designer and expose direct slides only while the published gallery runs.
+    function prepareGallerySlots(track, slides) {
+      var moves = [], shells = new Set();
+      slides.forEach(function (slide) {
+        if (slide.parentElement === track) return;
+        var shell = slide.parentElement;
+        while (shell && shell.parentElement !== track) shell = shell.parentElement;
+        if (!shell) return;
+        var marker = document.createComment('Kitown gallery slot photo');
+        slide.parentNode.insertBefore(marker, slide);
+        moves.push({slide: slide, marker: marker});
+        shells.add(shell);
+        track.appendChild(slide);
+      });
+      shells.forEach(function (shell) { shell.setAttribute('data-ki-gallery-slot-shell', ''); });
+      return function () {
+        moves.forEach(function (move) {
+          if (!move.marker.parentNode) return;
+          if (track.contains(move.slide)) move.marker.replaceWith(move.slide);
+          else move.marker.remove();
+        });
+        shells.forEach(function (shell) { shell.removeAttribute('data-ki-gallery-slot-shell'); });
+      };
+    }
     function ensureBullets(state, count) {
       var pagination = state.pagination;
       if (!pagination) return;
@@ -99,7 +126,17 @@
       index = Math.max(0, Math.min(count - 1, index || 0));
       state.index = index;
       state.currentSlide = Math.max(0,Math.min(state.slides.length - 1,currentSlide || 0));
-      state.slides.forEach(function (slide, i) { slide.setAttribute('data-ki-current', String(i === state.currentSlide)); });
+      state.slides.forEach(function (slide, i) {
+        var active = i === state.currentSlide;
+        slide.setAttribute('data-ki-current', String(active));
+        if (state.gallery) {
+          slide.setAttribute('role', 'group');
+          slide.setAttribute('aria-roledescription', 'slide');
+          slide.setAttribute('aria-label', 'Photo ' + (i + 1) + ' of ' + state.slides.length);
+          slide.setAttribute('aria-hidden', String(!active));
+        }
+      });
+      if (state.controls) state.controls.hidden = count <= 1;
       var restoreFocus = false;
       state.bullets.forEach(function (bullet, i) {
         var available = i < count, selected = available && i === index;
@@ -112,7 +149,8 @@
         if (available) {
           var slide = state.slides[nearest(state.slidePositions,state.positions[i])];
           var title = slide && slide.querySelector('h3[data-animation="fade"],[data-ki-slide-title]');
-          bullet.setAttribute('aria-label','Show residence position ' + (i + 1) + ' of ' + count + (title ? ' — ' + title.textContent.trim() : ''));
+          bullet.setAttribute('aria-label', (state.gallery ? 'Show photo ' : 'Show residence position ') +
+            (i + 1) + ' of ' + count + (title ? ' — ' + title.textContent.trim() : ''));
         }
       });
       if (restoreFocus && state.bullets[index]) state.bullets[index].focus();
@@ -123,6 +161,7 @@
       });
     }
     function animateSlide(state, index) {
+      if (state.gallery) return; // The existing Process media reveal owns the gallery entry.
       var slide = state.slides[index];
       if (!slide || state.revealed.has(slide)) return;
       if (state.root.getBoundingClientRect().top >= window.innerHeight || state.root.getBoundingClientRect().bottom <= 0) return;
@@ -182,13 +221,14 @@
       var existing = destroyBrokenSwiper(state.root);
       try {
         state.instance = existing || new window.Swiper(state.root, {
-          slidesPerView: 'auto', slidesPerGroup: 1, spaceBetween: gap(state) * rem(), speed: speed(state),
+          slidesPerView: state.gallery ? 1 : 'auto', slidesPerGroup: 1, spaceBetween: gap(state) * rem(), speed: speed(state),
           loop: false, rewind: false, watchOverflow: true, centeredSlides: false, centeredSlidesBounds: false,
           // Move by one card and its gap, shortening only the final bounded move.
           keyboard: {enabled: false}, navigation: {enabled: false, addIcons: false},
-          a11y: {enabled: true, containerMessage: 'Property slides',
-            prevSlideMessage: 'Previous residence', nextSlideMessage: 'Next residence',
-            slideLabelMessage: 'Residence {{index}} of {{slidesLength}}'}
+          a11y: {enabled: true, containerMessage: state.gallery ? 'Photo gallery' : 'Property slides',
+            prevSlideMessage: state.gallery ? 'Previous photo' : 'Previous residence',
+            nextSlideMessage: state.gallery ? 'Next photo' : 'Next residence',
+            slideLabelMessage: state.gallery ? 'Photo {{index}} of {{slidesLength}}' : 'Residence {{index}} of {{slidesLength}}'}
         });
       } catch (error) {
         destroyBrokenSwiper(state.root); state.instance = null;
@@ -201,7 +241,7 @@
       if (state.instance.navigation && state.instance.navigation.destroy) state.instance.navigation.destroy();
       if (state.instance.keyboard && state.instance.keyboard.disable) state.instance.keyboard.disable();
       if (state.instance.params.loop && state.instance.loopDestroy) state.instance.loopDestroy();
-      var layout = {slidesPerView:'auto',slidesPerGroup:1,slidesPerGroupSkip:0,slidesPerGroupAuto:false,
+      var layout = {slidesPerView:state.gallery ? 1 : 'auto',slidesPerGroup:1,slidesPerGroupSkip:0,slidesPerGroupAuto:false,
         centeredSlides:false,centeredSlidesBounds:false,loop:false,rewind:false};
       Object.assign(state.instance.params,layout);
       if (state.instance.originalParams) Object.assign(state.instance.originalParams,layout);
@@ -261,6 +301,7 @@
       if (state.instance && !state.instance.destroyed) state.instance.destroy(true, true);
       state.bullets.filter(function (bullet) { return bullet.hasAttribute('data-ki-pagination-generated'); })
         .forEach(function (bullet) { bullet.remove(); });
+      if (state.restoreSlots) state.restoreSlots();
       if (state.restoreTrack && state.track.isConnected && state.outer.contains(state.track)) state.restoreTrack();
       state.outer.removeAttribute('data-ki-slider-fallback');
       state.outer.style.removeProperty('--ki-slider-gap');
@@ -270,7 +311,9 @@
         if (outer.closest('[data-ki-motion="off"]') || editing()) return;
         var root = outer.querySelector('[data-ki-swiper]');
         var track = root && root.querySelector('[data-ki-slider-track]');
-        var slides = track ? Array.from(track.children).filter(function (item) { return item.matches('[data-ki-slide]'); }) : [];
+        var gallery = outer.getAttribute('data-ki-slider-kind') === 'gallery';
+        var slides = track ? Array.from(gallery ? track.querySelectorAll('[data-ki-slide]') : track.children)
+          .filter(function (item) { return item.matches('[data-ki-slide]') && item.closest('[data-ki-slider-track]') === track; }) : [];
         var known = sliders.get(outer);
         if (known && (root !== known.root || track !== known.track ||
             slides.length !== known.slides.length || slides.some(function (slide, i) { return slide !== known.slides[i]; }))) {
@@ -280,9 +323,11 @@
         if (!root || !track || !slides.length) return;
         if (known) { initSwiper(known); if (known.fallbackUpdate) known.fallbackUpdate(); else moved(known); return; }
         var restoreTrack = prepareTrack(root, track);
+        var restoreSlots = gallery ? prepareGallerySlots(track, slides) : null;
         // If a future layout nests the CMS list more deeply, do not initialize
         // Swiper against an invalid structure: native overflow remains usable.
         var state = {outer: outer, root: root, track: track, slides: slides, restoreTrack: restoreTrack,
+          gallery: gallery, restoreSlots: restoreSlots, controls: outer.querySelector('[data-ki-slider-controls]'),
           prev: outer.querySelector('[data-portfolio-prev]'), next: outer.querySelector('[data-portfolio-next]'),
           pagination: outer.querySelector('[data-ki-pagination]'),
           bullets: Array.from(outer.querySelectorAll('[data-ki-pagination-item]')), revealed: new WeakSet(), index: 0,
@@ -333,6 +378,207 @@
         }
       });
     }
+    function createProcessPhotoViewer(dialog) {
+      var image = dialog.querySelector('[data-ki-process-lightbox-image]');
+      var prev = dialog.querySelector('[data-ki-process-lightbox-prev]');
+      var next = dialog.querySelector('[data-ki-process-lightbox-next]');
+      var close = dialog.querySelector('[data-ki-process-lightbox-close]');
+      var status = dialog.querySelector('[data-ki-process-lightbox-status]');
+      var controls = dialog.querySelector('[data-ki-process-lightbox-controls]');
+      if (!image || !prev || !next || !close || !status) return null;
+      if (!dialog.id) dialog.id = 'process-gallery-viewer';
+      var viewer = {dialog: dialog, opened: false, source: null, photos: [], index: 0, trigger: null};
+      var request = 0, savedScroll = [], pointer = null, scrollPosition = null;
+      function setDisabled(button, disabled) {
+        button.disabled = disabled;
+        button.setAttribute('aria-disabled', String(disabled));
+        button.classList.toggle('is--disabled', disabled);
+      }
+      function paint() {
+        var active = document.activeElement;
+        setDisabled(prev, viewer.index <= 0);
+        setDisabled(next, viewer.index >= viewer.photos.length - 1);
+        if (controls) controls.hidden = viewer.photos.length <= 1;
+        status.textContent = (viewer.index + 1) + ' / ' + viewer.photos.length;
+        if (viewer.opened && active === prev && prev.disabled) (next.disabled ? close : next).focus({preventScroll: true});
+        else if (viewer.opened && active === next && next.disabled) (prev.disabled ? close : prev).focus({preventScroll: true});
+      }
+      function copyPhoto(source, target) {
+        ['src', 'srcset', 'alt'].forEach(function (name) {
+          var value = source.getAttribute(name);
+          if (value === null) target.removeAttribute(name); else target.setAttribute(name, value);
+        });
+        target.setAttribute('sizes', '100vw');
+        target.setAttribute('loading', 'eager');
+        target.setAttribute('decoding', 'async');
+        target.setAttribute('draggable', 'false');
+      }
+      function show(index, immediate) {
+        if (!viewer.opened || !viewer.photos.length) return;
+        viewer.index = Math.max(0, Math.min(viewer.photos.length - 1, index));
+        var photo = viewer.photos[viewer.index], token = ++request;
+        paint();
+        if (immediate) {
+          image.removeAttribute('srcset');
+          image.src = photo.currentSrc || photo.src;
+          image.alt = photo.alt || '';
+        }
+        dialog.setAttribute('aria-busy', 'true');
+        var preload = new Image();
+        function commit() {
+          if (!viewer.opened || token !== request) return;
+          copyPhoto(photo, image);
+          dialog.removeAttribute('aria-busy');
+          paint();
+        }
+        preload.onload = function () {
+          if (preload.decode) preload.decode().catch(function () {}).then(commit);
+          else commit();
+        };
+        preload.onerror = function () {
+          if (!viewer.opened || token !== request) return;
+          dialog.removeAttribute('aria-busy');
+          status.textContent = 'This photograph is unavailable.';
+        };
+        copyPhoto(photo, preload);
+      }
+      function lockScroll() {
+        scrollPosition = {x: window.scrollX, y: window.scrollY};
+        savedScroll = [
+          [document.documentElement.style, 'overflow'],
+          [document.documentElement.style, 'scrollbar-gutter'],
+          [document.body.style, 'overflow']
+        ].map(function (pair) {
+          return {style: pair[0], key: pair[1], value: pair[0].getPropertyValue(pair[1]), priority: pair[0].getPropertyPriority(pair[1])};
+        });
+        if (window.innerWidth > document.documentElement.clientWidth) document.documentElement.style.setProperty('scrollbar-gutter', 'stable');
+        document.documentElement.style.setProperty('overflow', 'hidden');
+        document.body.style.setProperty('overflow', 'hidden');
+      }
+      function unlockScroll() {
+        savedScroll.forEach(function (saved) {
+          if (saved.value) saved.style.setProperty(saved.key, saved.value, saved.priority);
+          else saved.style.removeProperty(saved.key);
+        });
+        savedScroll = [];
+        if (scrollPosition) {
+          var position = scrollPosition, token = request;
+          window.scrollTo({left: position.x, top: position.y, behavior: 'instant'});
+          requestAnimationFrame(function () {
+            if (!viewer.opened && token === request) window.scrollTo({left: position.x, top: position.y, behavior: 'instant'});
+          });
+          scrollPosition = null;
+        }
+      }
+      viewer.open = function (source, trigger) {
+        if (viewer.opened) return;
+        var photos = Array.from(source.querySelectorAll('img')).filter(function (photo) {
+          return !!(photo.getAttribute('src') || photo.getAttribute('srcset'));
+        });
+        if (!photos.length) return;
+        viewer.photos = photos; viewer.source = source; viewer.trigger = trigger;
+        viewer.opened = true;
+        trigger.setAttribute('aria-expanded', 'true');
+        dialog.setAttribute('aria-label', (source.getAttribute('aria-label') || 'Process') + ' — Photo gallery');
+        show(0, true);
+        lockScroll();
+        try {
+          if (typeof dialog.showModal === 'function') dialog.showModal();
+          else { dialog.setAttribute('open', ''); dialog.setAttribute('aria-modal', 'true'); }
+        } catch (error) { viewer.close(); throw error; }
+        close.focus({preventScroll: true});
+      };
+      viewer.close = function () {
+        if (!viewer.opened) return;
+        viewer.opened = false; ++request; pointer = null;
+        var trigger = viewer.trigger;
+        if (typeof dialog.close === 'function' && dialog.open) dialog.close();
+        else dialog.removeAttribute('open');
+        dialog.removeAttribute('aria-busy');
+        unlockScroll();
+        viewer.source = null; viewer.photos = []; viewer.trigger = null;
+        if (trigger) {
+          trigger.setAttribute('aria-expanded', 'false');
+          if (trigger.isConnected) trigger.focus({preventScroll: true});
+        }
+      };
+      function previous() { show(viewer.index - 1, false); }
+      function following() { show(viewer.index + 1, false); }
+      function cancel(event) { event.preventDefault(); viewer.close(); }
+      function outside(event) {
+        if (event.target === dialog || event.target.matches('[data-ki-process-lightbox-inner]')) viewer.close();
+      }
+      function onClose() { if (!dialog.open) viewer.close(); }
+      function keydown(event) {
+        if (!viewer.opened || event.defaultPrevented) return;
+        if (event.key === 'Escape') { event.preventDefault(); viewer.close(); return; }
+        if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
+          event.preventDefault();
+          show(event.key === 'Home' ? 0 : event.key === 'End' ? viewer.photos.length - 1 :
+            viewer.index + (event.key === 'ArrowRight' ? 1 : -1), false);
+          return;
+        }
+        if (event.key !== 'Tab') return;
+        var focusable = Array.from(dialog.querySelectorAll('button:not(:disabled),a[href],[tabindex="0"]'))
+          .filter(function (el) { return el.getClientRects().length > 0; });
+        var first = focusable[0], last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+      }
+      function pointerdown(event) {
+        if (!viewer.opened || (event.pointerType === 'mouse' && event.button !== 0)) return;
+        pointer = {id: event.pointerId, x: event.clientX, y: event.clientY};
+        try { image.setPointerCapture(event.pointerId); } catch (_) {}
+      }
+      function pointerup(event) {
+        if (!pointer || pointer.id !== event.pointerId) return;
+        var dx = event.clientX - pointer.x, dy = event.clientY - pointer.y;
+        pointer = null;
+        if (Math.abs(dx) >= rem() * 3 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+          event.preventDefault(); show(viewer.index + (dx < 0 ? 1 : -1), false);
+        }
+      }
+      function pointercancel() { pointer = null; }
+      prev.addEventListener('click', previous); next.addEventListener('click', following);
+      close.addEventListener('click', viewer.close);
+      dialog.addEventListener('cancel', cancel); dialog.addEventListener('close', onClose);
+      dialog.addEventListener('click', outside); dialog.addEventListener('keydown', keydown);
+      image.addEventListener('pointerdown', pointerdown); image.addEventListener('pointerup', pointerup);
+      image.addEventListener('pointercancel', pointercancel);
+      enhanceArrow(prev); enhanceArrow(next);
+      image.setAttribute('draggable', 'false');
+      viewer.destroy = function () {
+        viewer.close();
+        prev.removeEventListener('click', previous); next.removeEventListener('click', following);
+        close.removeEventListener('click', viewer.close);
+        dialog.removeEventListener('cancel', cancel); dialog.removeEventListener('close', onClose);
+        dialog.removeEventListener('click', outside); dialog.removeEventListener('keydown', keydown);
+        image.removeEventListener('pointerdown', pointerdown); image.removeEventListener('pointerup', pointerup);
+        image.removeEventListener('pointercancel', pointercancel);
+      };
+      return viewer;
+    }
+    function initProcessGalleries() {
+      if (editing()) return;
+      var dialog = document.querySelector('[data-ki-process-lightbox]');
+      if (processLightbox && processLightbox.dialog !== dialog) { processLightbox.destroy(); processLightbox = null; }
+      if (!processLightbox && dialog) processLightbox = createProcessPhotoViewer(dialog);
+      processGalleries.forEach(function (state, source) {
+        if (source.isConnected) return;
+        if (processLightbox && processLightbox.source === source) processLightbox.close();
+        state.trigger.removeEventListener('click', state.open);
+        processGalleries.delete(source);
+      });
+      document.querySelectorAll('[data-ki-process-gallery]').forEach(function (source) {
+        var trigger = source.querySelector('[data-ki-gallery-open]');
+        if (!trigger || processGalleries.has(source)) return;
+        if (processLightbox) trigger.setAttribute('aria-controls', processLightbox.dialog.id);
+        var open = function () { safely('Process photo viewer', function () { if (processLightbox) processLightbox.open(source, trigger); }); };
+        trigger.addEventListener('click', open);
+        processGalleries.set(source, {trigger: trigger, open: open});
+      });
+    }
+
     function initFigures() {
       var api = motion();
       if (!api || editing()) return;
@@ -529,9 +775,19 @@
           });
         };
         state.revealMedia();
-        root.addEventListener('focusin', function () { state.focused = true; measureProcess(state); });
+        function isReadingOutsideGallery() {
+          var active = document.activeElement;
+          return !!(active && root.contains(active) && !active.closest('[data-ki-slider-kind="gallery"],[data-ki-process-gallery]'));
+        }
+        function updateFocus() {
+          var focused = isReadingOutsideGallery();
+          if (focused === state.focused) return;
+          state.focused = focused;
+          measureProcess(state); updateProcess(state, 16, true);
+        }
+        root.addEventListener('focusin', updateFocus);
         root.addEventListener('focusout', function () {
-          requestAnimationFrame(function () { state.focused = root.contains(document.activeElement); measureProcess(state); updateProcess(state, 16, true); });
+          requestAnimationFrame(updateFocus);
         });
         if ('ResizeObserver' in window) {
           state.observer = new ResizeObserver(function () { measureProcess(state); updateProcess(state, 16, true); });
@@ -551,6 +807,7 @@
       processes.forEach(function (state, root) {
         if (!root.isConnected) { if (state.observer) state.observer.disconnect(); processes.delete(root); }
       });
+      safely('Process photo galleries', initProcessGalleries);
       safely('slider', initSliders); safely('process', initProcesses); safely('Key Figures',initFigures);
       safely('image swap', initImageSwaps);
     }
@@ -567,7 +824,7 @@
         var mo = new MutationObserver(function (mutations) {
           var changed = mutations.some(function (mutation) {
             return Array.from(mutation.addedNodes).concat(Array.from(mutation.removedNodes)).some(function (node) {
-              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-slide],[data-ki-slider-track],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial') || node.querySelector('[data-ki-slider],[data-ki-slide],[data-ki-slider-track],[data-ki-process],[data-ki-stat],[data-ki-image-swap],.image-wrapper.is--editorial'));
+              return node.nodeType === 1 && (node.matches('[data-ki-slider],[data-ki-slide],[data-ki-slider-track],[data-ki-process],[data-ki-stat],[data-ki-image-swap],[data-ki-process-gallery],[data-ki-process-lightbox],.image-wrapper.is--editorial') || node.querySelector('[data-ki-slider],[data-ki-slide],[data-ki-slider-track],[data-ki-process],[data-ki-stat],[data-ki-image-swap],[data-ki-process-gallery],[data-ki-process-lightbox],.image-wrapper.is--editorial'));
             });
           });
           if (changed && !queued) { queued = true; requestAnimationFrame(function () { queued = false; refresh(); }); }
@@ -579,7 +836,10 @@
     document.addEventListener('kitown:loading-complete', measureAll);
     document.addEventListener('kitown:refresh', function () { refresh(); measureAll(); });
     window.KitownHome = {version: VERSION, config: config, errors: errors, refresh: refresh,
-      get sliderCount() { return sliders.size; }, get processCount() { return processes.size; }};
+      get sliderCount() { return sliders.size; },
+      get galleryCount() { return processGalleries.size; },
+      get lightboxOpen() { return !!(processLightbox && processLightbox.opened); },
+      get processCount() { return processes.size; }};
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot, {once: true});
     else boot();
   })();
