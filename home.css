@@ -1,4 +1,4 @@
-/* Kitown — Home motion, v1.5.9. Load after style.css and the existing Swiper CSS.
+/* Kitown — Home motion, v1.5.10. Load after style.css and the existing Swiper CSS.
    Background parallax CSS lives in style.css (OH Architecture scrub model).
    Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left).
    Editorial image swap is a BBF-style opacity crossfade.
@@ -86,29 +86,29 @@
    [data-ki-slider] [data-ki-pagination-item]:focus-visible {
      outline:.125rem solid #083a42; outline-offset:.125rem; border-radius:999rem;
    }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow {
+   [data-ki-slider] .portfolio--arrow {
      position:relative; overflow:hidden;
      transition:color .3s cubic-bezier(.16,1,.3,1),background-color .3s cubic-bezier(.16,1,.3,1),opacity .3s ease;
    }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow-mark,
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow-copy {
+   [data-ki-slider] .portfolio--arrow-mark,
+   [data-ki-slider] .portfolio--arrow-copy {
      display:flex; width:100%; height:100%; align-items:center; justify-content:center;
      transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
    }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow-copy {
+   [data-ki-slider] .portfolio--arrow-copy {
      position:absolute; inset:0rem; transform:translateX(-120%);
    }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:focus-visible .portfolio--arrow-mark { transform:translateX(120%); }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:focus-visible .portfolio--arrow-copy { transform:translateX(0%); }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
+   [data-ki-slider] .portfolio--arrow:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
+   [data-ki-slider] .portfolio--arrow:focus-visible .portfolio--arrow-mark { transform:translateX(120%); }
+   [data-ki-slider] .portfolio--arrow:focus-visible .portfolio--arrow-copy { transform:translateX(0%); }
+   [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
      opacity:.3; background-color:#f2f4f4; color:#083a42; cursor:default; pointer-events:none;
    }
    /* Keep the copy parked off-canvas. transform:none stacked mark+copy and caused a double glyph. */
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-mark {
+   [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-mark {
      transform:translateX(0%); transition:none;
    }
-   :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-copy {
+   [data-ki-slider] .portfolio--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .portfolio--arrow-copy {
      transform:translateX(-120%); transition:none;
    }
    @media (hover:hover) and (pointer:fine) {
@@ -117,9 +117,9 @@
      }
      [data-ki-slider] .portfolio--item:hover [data-ki-slide-image] { transform:scale(1.025); }
      [data-ki-slider] [data-ki-pagination-item]:hover { color:#083a42; }
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; }
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:enabled:hover .portfolio--arrow-mark { transform:translateX(120%); }
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:enabled:hover .portfolio--arrow-copy { transform:translateX(0%); }
+     [data-ki-slider] .portfolio--arrow:enabled:hover { background-color:#083a42; color:#fff; }
+     [data-ki-slider] .portfolio--arrow:enabled:hover .portfolio--arrow-mark { transform:translateX(120%); }
+     [data-ki-slider] .portfolio--arrow:enabled:hover .portfolio--arrow-copy { transform:translateX(0%); }
    }
    /* Fallback only if the single existing Swiper bundle is unavailable. */
    [data-ki-slider][data-ki-slider-fallback="true"] [data-ki-swiper] { overflow-x:auto; scroll-snap-type:x mandatory; scroll-padding-inline:var(--_sizes---page-padding,0rem); }
@@ -142,14 +142,14 @@
      [data-ki-slider] [data-ki-slide-image],
      [data-ki-slider] [data-ki-pagination-item],[data-ki-slider] [data-ki-pagination-dot],
      [data-ki-slider] [data-ki-pagination-dot]::before,
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow,
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow-mark,:is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow-copy { transition:none; }
+     [data-ki-slider] .portfolio--arrow,
+     [data-ki-slider] .portfolio--arrow-mark,[data-ki-slider] .portfolio--arrow-copy { transition:none; }
      [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) {
        clip-path:inset(0 round var(--ki-slide-radius));
      }
      [data-ki-slider] .portfolio--item:is(:hover,:focus-visible) [data-ki-slide-image] { transform:none; }
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark,
-     :is([data-ki-slider],[data-ki-process-lightbox]) .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:none; }
+     [data-ki-slider] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark,
+     [data-ki-slider] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:none; }
      [data-ki-process-item],[data-ki-process-media],[data-ki-process-image] { transform:none; clip-path:none; }
    }
    @media print {
@@ -159,30 +159,22 @@
  
    /* Shared CTA effects live in style.css, including on About. */
 
-/* Keep the Process image exactly as designed. Navigation belongs to the viewer. */
-.process--gallery-trigger { -webkit-tap-highlight-color:transparent; }
-.process--gallery-trigger:focus-visible {
-  outline:.125rem solid #fff; outline-offset:-.25rem;
-  box-shadow:inset 0rem 0rem 0rem .125rem #083a42;
+/* Process sliders reuse the native image frame and the existing slider controls. */
+[data-ki-slider-kind="gallery"] [data-ki-gallery-slot-shell],
+[data-ki-slider-kind="gallery"] [data-ki-slider-controls][hidden] { display:none !important; }
+[data-ki-slider-kind="gallery"]:focus-visible {
+  outline:.125rem solid #083a42; outline-offset:.25rem;
 }
-[data-ki-process-lightbox] {
-  position:fixed; inset:0rem;
+[data-ki-slider-kind="gallery"] [data-ki-swiper] { touch-action:pan-y; }
+[data-ki-slider-kind="gallery"] img { -webkit-user-drag:none; user-select:none; }
+[data-ki-slider-kind="gallery"][data-ki-slider-fallback="true"] [data-ki-swiper] {
+  scroll-padding-inline:0rem; scrollbar-width:none;
 }
-[data-ki-process-lightbox]:not([open]) { display:none !important; }
-[data-ki-process-lightbox]::backdrop { background:rgba(4,20,24,.72); }
-[data-ki-process-lightbox] [data-ki-process-lightbox-image] {
-  object-fit:contain; touch-action:pan-y pinch-zoom;
-  user-select:none; -webkit-user-drag:none;
-}
-[data-ki-process-lightbox] [data-ki-process-lightbox-controls][hidden] { display:none !important; }
-[data-ki-process-lightbox-close]:focus-visible {
-  outline:.125rem solid #fff; outline-offset:.125rem;
-}
-[data-ki-process-lightbox] .portfolio--arrow:focus-visible { outline-color:#fff; }
+[data-ki-slider-kind="gallery"][data-ki-slider-fallback="true"] [data-ki-swiper]::-webkit-scrollbar { display:none; }
 @media (prefers-reduced-motion:reduce) {
-  [data-ki-process-lightbox] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark { transform:translateX(0%); }
-  [data-ki-process-lightbox] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:translateX(-120%); }
+  [data-ki-slider-kind="gallery"] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark { transform:translateX(0%); }
+  [data-ki-slider-kind="gallery"] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:translateX(-120%); }
 }
 @media print {
-  [data-ki-process-lightbox],.process--gallery-trigger { display:none !important; }
+  [data-ki-slider-kind="gallery"] [data-ki-slider-controls] { display:none !important; }
 }
