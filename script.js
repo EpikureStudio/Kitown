@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.51. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.5.52. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.51';
+    var VERSION = '1.5.52';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -104,9 +104,49 @@
       }
       return animation;
     }
+    // A div that wraps media, nested blocks or other reveals is a card, not a line of text.
+    var BLOCK_CONTENT = 'div,section,article,figure,ul,ol,h1,h2,h3,h4,h5,h6,p,img,picture,video,iframe,svg,canvas,a,button,input,select,textarea,[data-animation],[data-ki-reveal]';
+    function isTextFade(el) {
+      if (/^(H[1-6]|P)$/.test(el.tagName)) return true;
+      return /^(SPAN|DIV)$/.test(el.tagName) && !el.querySelector(BLOCK_CONTENT);
+    }
+    var held = new Set(), heldFrame = 0;
+    function release(el) {
+      held.delete(el);
+      el.removeAttribute('data-ki-fade-pending');
+    }
+    // Keep a waiting block hidden so it never shows first and then blinks out.
+    function observeFade(el, play) {
+      observe(el, function () { release(el); play(); });
+      if (!pending.has(el)) return;
+      held.add(el);
+      el.setAttribute('data-ki-fade-pending', '');
+      queueHeldCheck();
+    }
+    function queueHeldCheck() {
+      if (held.size && !heldFrame) heldFrame = requestAnimationFrame(checkHeld);
+    }
+    // Elements above the viewport, or stranded in the bottom band at the end of
+    // the page, would never cross the trigger line.
+    function checkHeld() {
+      heldFrame = 0;
+      var atEnd = window.scrollY + window.innerHeight >= document.documentElement.scrollHeight - 2;
+      Array.from(held).forEach(function (el) {
+        var play = pending.get(el);
+        if (!play || !el.isConnected) { release(el); return; }
+        var rect = el.getBoundingClientRect();
+        if (!rect.width && !rect.height) return;
+        if (rect.bottom <= 0 || (atEnd && rect.top < window.innerHeight)) {
+          pending.delete(el);
+          observers.forEach(function (observer) { observer.unobserve(el); });
+          safely('reveal', play);
+        }
+      });
+    }
     function observe(el, play) {
       if (reduce.matches || disabled(el) || !('IntersectionObserver' in window)) { play(); return; }
-      var isText = el.getAttribute('data-ki-reveal') === 'text' || (/^(fade|load-split)$/.test(el.getAttribute('data-animation') || '') && /^(H[1-6]|P|SPAN|DIV)$/.test(el.tagName));
+      var isText = el.getAttribute('data-ki-reveal') === 'text' || (el.getAttribute('data-animation') === 'load-split' && /^(H[1-6]|P|SPAN|DIV)$/.test(el.tagName)) ||
+        (el.getAttribute('data-animation') === 'fade' && isTextFade(el));
       var start = number(el, 'start', isText ? config.textStart : config.start, 10, 100);
       var observer = observers.get(start);
       if (!observer) {
@@ -124,21 +164,25 @@
       pending.set(el, play);
       observer.observe(el);
     }
-    function ancestorClips(el) {
-      var node = el && el.parentElement;
-      while (node && node !== document.documentElement) {
-        var style = getComputedStyle(node);
-        var overflow = style.overflow + ' ' + style.overflowX + ' ' + style.overflowY;
-        if (/\b(hidden|clip)\b/.test(overflow)) return true;
+    // Only a vertical clip that the rise would actually cross counts.
+    // Page-level overflow-x:clip must not disable the movement.
+    function ancestorClips(el, distance) {
+      var travel = el.getBoundingClientRect().bottom +
+        distance * (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16);
+      var node = el.parentElement;
+      while (node && node !== document.body && node !== document.documentElement) {
+        if (/\b(hidden|clip)\b/.test(getComputedStyle(node).overflowY) &&
+            node.getBoundingClientRect().bottom < travel) return true;
         node = node.parentElement;
       }
       return false;
     }
     function fade(el, delay, opacityOnly) {
       var distance = number(el, 'distance', config.distance, 0, 6);
-      var from = {opacity: 0}, to = {opacity: 1};
+      var style = getComputedStyle(el);
+      var from = {opacity: 0}, to = {opacity: style.opacity};
       // Skip translateY when a parent clips — otherwise the rise gets cut mid-fade.
-      if (!opacityOnly && !ancestorClips(el) && getComputedStyle(el).transform === 'none') {
+      if (!opacityOnly && style.transform === 'none' && !ancestorClips(el, distance)) {
         from.transform = 'translateY(' + distance + 'rem)';
         to.transform = 'translateY(0rem)';
       }
@@ -307,7 +351,7 @@
       if (reduce.matches || disabled(el) || textSplits.has(el)) return;
       function fallback() {
         if (options.load) afterIntro(function () { fade(el); });
-        else if (options.observe) observe(el,function () { fade(el); });
+        else if (options.observe) observeFade(el,function () { fade(el); });
         else fade(el);
       }
       if (el.matches('a,button') ||
@@ -684,7 +728,7 @@
         var known = /^(fade|fade-stagger|image|load|load-split)$/.test(hook);
         if (hook && !known) return;
         var kind = hook === 'image' ? 'image' : hook === 'fade-stagger' ? 'group' :
-          hook === 'load-split' || (hook === 'fade' && /^(H[1-6]|P|SPAN|DIV)$/.test(el.tagName)) ? 'text' :
+          hook === 'load-split' || (hook === 'fade' && isTextFade(el)) ? 'text' :
             hook ? 'fade' : el.getAttribute('data-ki-reveal') || 'fade';
         var owner = el.parentElement && el.parentElement.closest('[data-animation="fade-stagger"],[data-ki-reveal="group"]');
         if (owner) return;
@@ -695,7 +739,9 @@
           else if (kind === 'group') Array.from(el.children).forEach(function (child,i) { fade(child,i * config.stagger); });
           else fade(el);
         }
-        if (hook === 'load') afterIntro(play); else observe(el,play);
+        if (hook === 'load') afterIntro(play);
+        else if (kind === 'image') observe(el,play);
+        else observeFade(el,play);
       });
     }
     function parallaxAttr(el, name, fallback) {
@@ -1474,8 +1520,18 @@
         document.dispatchEvent(new CustomEvent('kitown:motion-ready'));
       });
       window.addEventListener('scroll', onParallaxScroll, {passive: true});
+      window.addEventListener('scroll', queueHeldCheck, {passive: true});
+      document.addEventListener('focusin', function (event) {
+        var el = event.target.closest && event.target.closest('[data-ki-fade-pending]');
+        var play = el && pending.get(el);
+        if (!play) return;
+        pending.delete(el);
+        observers.forEach(function (observer) { observer.unobserve(el); });
+        safely('reveal', play);
+      });
       window.addEventListener('resize', function () {
         refreshObserverGeometry();
+        queueHeldCheck();
         measureAllParallaxes();
       }, {passive:true});
       desktopParallax.addEventListener('change', measureAllParallaxes);
