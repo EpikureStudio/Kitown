@@ -1,4 +1,4 @@
-/* Kitown — Transactions listing, v1.0.0. Base layout lives on native Webflow classes.
+/* Kitown — Transactions listing, v1.0.1. Base layout lives on native Webflow classes.
    Load after the shared style.css. */
 
 [data-ki-transactions] [hidden] { display:none !important; }
@@ -23,7 +23,26 @@
 
 .transaction--card:focus-visible { outline:.125rem solid currentColor; outline-offset:.5rem; }
 
-@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
-  .transaction--card[href] .transaction--media img { transition:transform 1s cubic-bezier(.16,1,.3,1); }
-  .transaction--card[href]:hover .transaction--media img { transform:scale(1.035); }
+/* Same hover as the Home portfolio cards: slight clip inset + image zoom.
+   `scale` keeps the zoom independent of the parallax transform. */
+.transaction--card { --ki-card-radius:var(--_sizes---radius-8,.5rem); }
+.transaction--card .transaction--media {
+  clip-path:inset(0 round var(--ki-card-radius));
+  transition:clip-path .2s ease-out;
+}
+.transaction--card .transaction--media img {
+  scale:1;
+  transition:scale .2s ease-out;
+}
+.transaction--card:focus-visible .transaction--media { clip-path:inset(1% round var(--ki-card-radius)); }
+.transaction--card:focus-visible .transaction--media img { scale:1.025; }
+@media (hover:hover) and (pointer:fine) {
+  .transaction--card:hover .transaction--media { clip-path:inset(1% round var(--ki-card-radius)); }
+  .transaction--card:hover .transaction--media img { scale:1.025; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .transaction--card .transaction--media,
+  .transaction--card .transaction--media img { transition:none; }
+  .transaction--card:is(:hover,:focus-visible) .transaction--media { clip-path:inset(0 round var(--ki-card-radius)); }
+  .transaction--card:is(:hover,:focus-visible) .transaction--media img { scale:none; }
 }
