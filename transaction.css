@@ -1,5 +1,5 @@
 /* This file holds only what Webflow cannot do natively.
-   Kitown — Transactions template, v1.0.0.
+   Kitown — Transactions template, v1.1.0.
    Load after style.css and Swiper. Shared animations and menu remain in script.js. */
 
 [data-ki-page="transaction"] [hidden] { display:none !important; }
@@ -7,9 +7,9 @@ body:has([data-ki-lightbox][open]) { overflow:hidden; }
 
 /* Empty CMS fields, hidden before transaction.js removes them. */
 [data-ki-optional]:has([data-ki-value]:is(.w-dyn-bind-empty,:empty)),
-[data-ki-richtext]:not(.w-dyn-bind-empty) + [data-ki-excerpt],
-[data-ki-block]:has(> [data-ki-richtext="amenities"].w-dyn-bind-empty),
-[data-ki-block="nearby"]:has([data-ki-richtext].w-dyn-bind-empty) { display:none; }
+[data-ki-distance]:empty,
+[data-ki-block]:has(> [data-ki-list] > .w-dyn-empty),
+[data-ki-block="nearby"]:not(:has([data-ki-value]:not(.w-dyn-bind-empty,:empty))) { display:none; }
 
 /* Gallery: a CMS collection list placed in the hero only feeds the slider. */
 [data-ki-page="transaction"] section:has([data-ki-gallery]) .w-dyn-list { display:none !important; }
@@ -41,16 +41,6 @@ body:has([data-ki-lightbox][open]) { overflow:hidden; }
 /* Children of CMS rich text cannot be styled from a Webflow class. */
 [data-ki-richtext="description"] > * { margin:0; }
 [data-ki-richtext="description"] > p ~ p { color:var(--_colors---gray,#747f80); }
-
-[data-ki-richtext]:is([data-ki-richtext="amenities"],[data-ki-richtext="nearby"]) > :is(ul,ol) {
-  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25rem;
-  margin:0; padding:0; list-style:none; overflow:visible;
-}
-[data-ki-richtext][data-ki-richtext="nearby"] > :is(ul,ol) { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:2.5rem; }
-[data-ki-richtext]:is([data-ki-richtext="amenities"],[data-ki-richtext="nearby"]) li {
-  display:flex; align-items:center; gap:.75rem; margin:0; min-width:0;
-}
-[data-ki-richtext="nearby"] li { gap:1rem; }
 
 [data-ki-map] iframe { display:block; width:100%; height:100%; border:0; }
 

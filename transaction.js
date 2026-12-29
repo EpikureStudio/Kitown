@@ -1,6 +1,9 @@
-/* Kitown — Transactions template, v1.0.1.
+/* Kitown — Transactions template, v1.1.0.
    Content and layout live in Webflow. This file removes empty CMS fields,
-   decorates the rich text lists, and runs the gallery, lightbox and map.
+   picks the nearby icons, and runs the gallery, lightbox and map.
+
+   Native conditional visibility can be added on any [data-ki-optional] item:
+   items it hides are dropped too, so empty groups and blocks still collapse.
 
    Gallery: put a Collection List bound to "Gallery" anywhere inside the hero section,
    for example in [data-ki-gallery], with an Image in its item. Its photos join the slider. */
@@ -10,51 +13,16 @@
   var SPEED = 650;
   var reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Lucide icons, picked from the wording of each list item.
+  // Lucide icons, picked from the name of each nearby place.
+  // Other places keep the pin drawn in the Webflow component.
   var ICONS = {
-    'arrow-up-down': '<path d="m21 16-4 4-4-4"/><path d="M17 20V4"/><path d="m3 8 4-4 4 4"/><path d="M7 4v16"/>',
-    'flame': '<path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/>',
-    'chef-hat': '<path d="M17 21a1 1 0 0 0 1-1v-5.35c0-.457.316-.844.727-1.041a4 4 0 0 0-2.134-7.589 5 5 0 0 0-9.186 0 4 4 0 0 0-2.134 7.588c.411.198.727.585.727 1.041V20a1 1 0 0 0 1 1Z"/><path d="M6 17h12"/>',
-    'air-vent': '<path d="M18 17.5a2.5 2.5 0 1 1-4 2.03V12"/><path d="M6 12H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 8h12"/><path d="M6.6 15.572A2 2 0 1 0 10 17v-5"/>',
-    'shirt': '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
-    'book-open': '<path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>',
-    'washing-machine': '<path d="M3 6h3"/><path d="M17 6h.01"/><rect width="18" height="20" x="3" y="2" rx="2"/><circle cx="12" cy="13" r="5"/><path d="M12 18a2.5 2.5 0 0 0 0-5 2.5 2.5 0 0 1 0-5"/>',
-    'wine': '<path d="M8 22h8"/><path d="M7 10h10"/><path d="M12 15v7"/><path d="M12 15a5 5 0 0 0 5-5c0-2-.5-4-2-8H9c-1.5 4-2 6-2 8a5 5 0 0 0 5 5Z"/>',
-    'concierge-bell': '<path d="M3 20a1 1 0 0 1-1-1v-1a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1a1 1 0 0 1-1 1Z"/><path d="M20 16a8 8 0 1 0-16 0"/><path d="M12 4v4"/><path d="M10 4h4"/>',
-    'shield-check': '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/>',
-    'car': '<path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2"/><circle cx="7" cy="17" r="2"/><path d="M9 17h6"/><circle cx="17" cy="17" r="2"/>',
-    'house': '<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
     'trees': '<path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/>',
-    'sun': '<circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/>',
-    'waves': '<path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/>',
-    'dumbbell': '<path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z"/><path d="m2.5 21.5 1.4-1.4"/><path d="m20.1 3.9 1.4-1.4"/><path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z"/><path d="m9.6 14.4 4.8-4.8"/>',
     'train-front': '<path d="M8 3.1V7a4 4 0 0 0 8 0V3.1"/><path d="m9 15-1-1"/><path d="m15 15 1-1"/><path d="M9 19c-2.8 0-5-2.2-5-5v-4a8 8 0 0 1 16 0v4c0 2.8-2.2 5-5 5Z"/><path d="m8 19-2 3"/><path d="m16 19 2 3"/>',
     'graduation-cap': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/>',
     'shopping-bag': '<path d="M16 10a4 4 0 0 1-8 0"/><path d="M3.103 6.034h17.794"/><path d="M3.4 5.467a2 2 0 0 0-.4 1.2V20a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6.667a2 2 0 0 0-.4-1.2l-2-2.667A2 2 0 0 0 17 2H7a2 2 0 0 0-1.6.8z"/>',
-    'trees': '<path d="M10 10v.2A3 3 0 0 1 8.9 16H5a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z"/><path d="M7 16v6"/><path d="M13 19v3"/><path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5"/>',
     'landmark': '<path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/><path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>',
-    'utensils': '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>',
-    'check': '<path d="M20 6 9 17l-5-5"/>',
-    'map-pin': '<path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/>'
+    'utensils': '<path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"/>'
   };
-  var AMENITIES = [
-    ['arrow-up-down', /elevator|\blift|ascenseur/],
-    ['flame', /fire|cheminee|hearth/],
-    ['chef-hat', /kitchen|cuisine|chef|cooking/],
-    ['air-vent', /air.?con|climatis|\ba\/c\b|heating|chauffage|ventilation/],
-    ['shirt', /dressing|wardrobe|closet|walk.?in/],
-    ['book-open', /librar|study|office|bureau|biblio|bibliotheque/],
-    ['washing-machine', /laundry|buanderie|washing|utility/],
-    ['wine', /wine|cellar|\bcave\b|\bvin\b/],
-    ['concierge-bell', /caretaker|concierge|doorman|gardien|porter|housekeep/],
-    ['shield-check', /alarm|secur|cctv|intercom|digicode|safe/],
-    ['car', /parking|garage|\bcar\b|\bbox\b/],
-    ['house', /staff|apartment|appartement|studio|guest|annex|dependance|maid|chambre/],
-    ['trees', /garden|jardin|courtyard|\bcour\b|patio/],
-    ['sun', /terrace|terrasse|balcon|loggia|roof|veranda/],
-    ['waves', /pool|piscine|spa|sauna|hammam|jacuzzi/],
-    ['dumbbell', /gym|fitness/]
-  ];
   var NEARBY = [
     ['train-front', /metro|\brer\b|station|\bgare\b|train|tram|subway/],
     ['graduation-cap', /school|ecole|lycee|college|universit|sorbonne|academy|academie|institut/],
@@ -83,6 +51,7 @@
   /* ---------- Content ---------- */
 
   function initContent(root) {
+    all(root, ':is([data-ki-optional],[data-ki-value],[data-ki-distance],[data-ki-group],[data-ki-block]).w-condition-invisible').forEach(drop);
     all(root, '[data-ki-eyebrow],[data-ki-price]').forEach(function (el) { if (!text(el)) drop(el); });
 
     all(root, '[data-ki-optional]').forEach(function (item) {
@@ -104,73 +73,37 @@
 
     var description = one(root, '[data-ki-block="description"]');
     if (description) {
-      var rich = one(description, '[data-ki-richtext]'), excerpt = one(description, '[data-ki-excerpt]');
+      var rich = one(description, '[data-ki-richtext]');
       if (rich) all(rich, 'p').forEach(function (p) { if (!text(p) && !one(p, 'img')) drop(p); });
-      if (text(rich)) drop(excerpt);
-      else {
-        drop(rich);
-        if (text(excerpt)) excerpt.setAttribute('data-animation', 'fade');
-        else drop(description);
-      }
+      if (!text(rich)) drop(description);
     }
 
-    var details = one(root, '[data-ki-block="details"]');
-    if (details && !one(details, '[data-ki-group]')) drop(details);
+    all(root, '[data-ki-block="details"],[data-ki-block="nearby"]').forEach(function (block) {
+      if (!one(block, '[data-ki-group]')) drop(block);
+    });
   }
 
   /* ---------- Amenities and nearby ---------- */
 
-  function iconFor(label, table, fallback) {
+  function iconFor(label) {
     var plain = label.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    var hit = table.find(function (row) { return row[1].test(plain); });
-    return ICONS[hit ? hit[0] : fallback];
-  }
-
-  function listItems(rich) {
-    if (!text(rich)) return [];
-    var items = all(rich, 'li');
-    if (items.length) return items;
-    // Editors sometimes type one line per paragraph instead of a list.
-    var lines = all(rich, 'p').map(text).filter(Boolean);
-    if (!lines.length) lines = [text(rich)];
-    var list = make('ul');
-    lines.forEach(function (line) { list.appendChild(make('li', '', line)); });
-    rich.replaceChildren(list);
-    return all(list, 'li');
+    var hit = NEARBY.find(function (row) { return row[1].test(plain); });
+    return hit ? ICONS[hit[0]] : '';
   }
 
   function initLists(root) {
-    var holder = one(root, '[data-ki-chip]');
-    var template = holder && holder.firstElementChild;
-    drop(holder);
+    all(root, '[data-ki-list]').forEach(function (list) {
+      if (!one(list, '.w-dyn-item')) drop(list.closest('[data-ki-block]') || list);
+    });
+    all(root, '[data-ki-amenity-icon]').forEach(function (chip) {
+      if (!source(one(chip, 'img'))) drop(chip);
+    });
 
-    function chip(label, table, fallback) {
-      if (!template) return document.createTextNode('');
-      var el = template.cloneNode(true), svg = one(el, 'svg');
-      el.setAttribute('aria-hidden', 'true');
-      if (svg) svg.innerHTML = iconFor(label, table, fallback);
-      return el;
-    }
-
-    [['amenities', function (li, label) {
-      var body = make('span');
-      body.append.apply(body, Array.from(li.childNodes));
-      li.append(chip(label, AMENITIES, 'check'), body);
-    }], ['nearby', function (li, label) {
-      var parts = label.split('|'), place = parts[0].trim(), distance = parts.slice(1).join(' ').trim();
-      var body = make('div');
-      body.appendChild(make('div', 'heading-style-h6', place));
-      if (distance) body.appendChild(make('div', 'text-style-caption is--gray', distance));
-      li.replaceChildren(chip(place, NEARBY, 'map-pin'), body);
-    }]].forEach(function (entry) {
-      var block = one(root, '[data-ki-block="' + entry[0] + '"]');
-      if (!block) return;
-      var items = listItems(one(block, '[data-ki-richtext]')).filter(function (li) {
-        if (text(li)) return true;
-        drop(li); return false;
-      });
-      if (!items.length) { drop(block); return; }
-      items.forEach(function (li) { entry[1](li, text(li)); });
+    all(root, '[data-ki-distance]').forEach(function (el) { if (!text(el)) drop(el); });
+    all(root, '[data-ki-nearby-icon]').forEach(function (chip) {
+      var item = chip.closest('[data-ki-optional]'), svg = one(chip, 'svg');
+      var icon = item && iconFor(text(one(item, '[data-ki-value]')));
+      if (svg && icon) svg.innerHTML = icon;
     });
   }
 
