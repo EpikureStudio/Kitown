@@ -1,5 +1,5 @@
-/* Kitown — About motion, v1.3.6. Load after style.css and native Webflow CSS.
-   Layout, typography, spacing and breakpoints stay on native Webflow classes. */
+/* This file holds only what Webflow cannot do natively.
+   Kitown — About motion, v1.4.0. Load after style.css and native Webflow CSS. */
 
 /* Infinite team Swiper — restore authored card widths (Swiper defaults to 100%). */
 [data-animation="team-marquee"][data-ki-team-slider="true"].swiper {
@@ -14,22 +14,15 @@
   width:auto;
   box-sizing:content-box;
   height:auto;
-  align-items:flex-start;
 }
 [data-animation="team-marquee"][data-ki-team-slider="true"] .team--item.swiper-slide {
   scroll-snap-align:none;
   box-sizing:border-box;
-  flex-shrink:0;
   width:21.25rem !important;
   max-width:21.25rem;
   height:auto;
 }
 @media screen and (max-width:61.9375rem) {
-  [data-animation="team-marquee"][data-ki-team-slider="true"] .team--list.swiper-wrapper,
-  .team--list {
-    column-gap:.5rem;
-    row-gap:.5rem;
-  }
   [data-animation="team-marquee"][data-ki-team-slider="true"] .team--item.swiper-slide {
     width:18rem !important;
     max-width:18rem;
@@ -42,36 +35,9 @@
   }
 }
 
-.team--controls {
-  padding-right:var(--_sizes---page-padding,1.75rem);
-  padding-left:var(--_sizes---page-padding,1.75rem);
-  grid-column-gap:1rem;
-  justify-content:center;
-  align-items:center;
-  margin-top:2rem;
-  display:flex;
-}
-.team--controls[hidden] { display:none; }
-.team--arrow {
-  position:relative;
-  overflow:hidden;
-  width:2.25rem;
-  height:2.25rem;
-  color:var(--_colors---main,#083a42);
-  cursor:pointer;
-  background-color:#f2f4f4;
-  border-width:0;
-  border-radius:999rem;
-  justify-content:center;
-  align-items:center;
-  padding:0;
-  font-family:inherit;
-  font-size:.875rem;
-  font-weight:500;
-  line-height:1;
-  display:flex;
-  transition:color .3s cubic-bezier(.16,1,.3,1),background-color .3s cubic-bezier(.16,1,.3,1),opacity .3s ease;
-}
+/* Native controls: arrow swap and dot states. */
+[data-ki-team-controls][hidden],
+[data-ki-team-dot][hidden] { display:none; }
 .team--arrow-mark,
 .team--arrow-copy {
   display:flex;
@@ -86,62 +52,44 @@
   inset:0rem;
   transform:translateX(-120%);
 }
-.team--arrow:focus-visible {
+[data-ki-team-controls] .portfolio--arrow:focus-visible {
   outline:.125rem solid #083a42;
   outline-offset:.25rem;
 }
-.team--arrow:focus-visible .team--arrow-mark { transform:translateX(120%); }
-.team--arrow:focus-visible .team--arrow-copy { transform:translateX(0%); }
-.team--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) {
-  opacity:.35;
-  cursor:default;
-  pointer-events:none;
-}
-.team--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .team--arrow-mark {
+[data-ki-team-controls] .portfolio--arrow:focus-visible .team--arrow-mark { transform:translateX(120%); }
+[data-ki-team-controls] .portfolio--arrow:focus-visible .team--arrow-copy { transform:translateX(0%); }
+[data-ki-team-controls] .portfolio--arrow.is--disabled .team--arrow-mark {
   transform:translateX(0%);
   transition:none;
 }
-.team--arrow:is(:disabled,[aria-disabled="true"],.is--disabled) .team--arrow-copy {
+[data-ki-team-controls] .portfolio--arrow.is--disabled .team--arrow-copy {
   transform:translateX(-120%);
   transition:none;
 }
 @media (hover:hover) and (pointer:fine) {
-  .team--arrow:enabled:hover {
+  [data-ki-team-controls] .portfolio--arrow:enabled:hover {
     background-color:#083a42;
     color:#fff;
   }
-  .team--arrow:enabled:hover .team--arrow-mark { transform:translateX(120%); }
-  .team--arrow:enabled:hover .team--arrow-copy { transform:translateX(0%); }
+  [data-ki-team-controls] .portfolio--arrow:enabled:hover .team--arrow-mark { transform:translateX(120%); }
+  [data-ki-team-controls] .portfolio--arrow:enabled:hover .team--arrow-copy { transform:translateX(0%); }
 }
 
 /* Dots match portfolio Lightship treatment (filled vs ring). */
-.pagination--wrapper.is--team {
-  grid-column-gap:0;
-  display:flex;
-  align-items:center;
-}
-.pagination--wrapper.is--team .pagination--item {
+[data-ki-team-pagination] .pagination--item {
   color:#c5cdce;
-  cursor:pointer;
-  justify-content:center;
-  align-items:center;
-  width:1.125rem;
-  height:1.5rem;
-  display:flex;
   transition:color .3s cubic-bezier(.16,1,.3,1);
 }
-.pagination--wrapper.is--team .pagination--item.is--active { color:#083a42; }
-.pagination--wrapper.is--team .pagination--dot,
-.pagination--wrapper.is--team .pagination--dot.is--active {
+[data-ki-team-pagination] .pagination--item.is--active { color:#083a42; }
+[data-ki-team-pagination] .pagination--dot,
+[data-ki-team-pagination] .pagination--dot.is--active {
   position:relative;
-  display:block;
   width:.5rem;
   height:.5rem;
   background-color:transparent !important;
   border:0 !important;
-  border-radius:999rem;
 }
-.pagination--wrapper.is--team .pagination--dot::before {
+[data-ki-team-pagination] .pagination--dot::before {
   content:"";
   position:absolute;
   left:0; top:0;
@@ -151,60 +99,22 @@
   border:.25rem solid currentColor;
   transition:border-width .3s cubic-bezier(.16,1,.3,1);
 }
-.pagination--wrapper.is--team .pagination--dot.is--active::before { border-width:.125rem; }
-.pagination--wrapper.is--team .pagination--item:focus-visible {
+[data-ki-team-pagination] .pagination--dot.is--active::before { border-width:.125rem; }
+[data-ki-team-pagination] .pagination--item:focus-visible {
   outline:.125rem solid #083a42;
   outline-offset:.125rem;
   border-radius:999rem;
 }
 @media (hover:hover) and (pointer:fine) {
-  .pagination--wrapper.is--team .pagination--item:hover { color:#083a42; }
+  [data-ki-team-pagination] .pagination--item:hover { color:#083a42; }
 }
-@media screen and (max-width:61.9375rem) {
-  .team--controls {
-    padding-left:1.75rem;
-    padding-right:1.75rem;
-    margin-top:1.5rem;
-  }
-}
-@media screen and (max-width:29.9375rem) {
-  .team--controls {
-    padding-left:1.25rem;
-    padding-right:1.25rem;
-  }
-}
-
-.team--toggle[hidden] { display:none; }
 [data-animation="team-card"] { outline-offset:.25rem; }
 [data-animation="team-card"]:focus-visible { outline:.125rem solid var(--_colors---main,#083a42); }
-[data-animation="team-card"] .image--absolute100 { transition:filter .7s cubic-bezier(.22,1,.36,1); }
-[data-animation="team-card"] .team--meta {
-  transition:opacity .65s cubic-bezier(.22,1,.36,1),transform .65s cubic-bezier(.22,1,.36,1);
-  text-shadow:0rem .0625rem .5rem rgba(0,0,0,.35);
-}
+[data-animation="team-card"] .team--meta { text-shadow:0rem .0625rem .5rem rgba(0,0,0,.35); }
 .team--identity > :empty { display:none; }
-.team--name-row {
-  display:flex;
-  align-items:center;
-  justify-content:center;
-  column-gap:.5rem;
-}
 .team--linkedin:not([href]),
 .team--linkedin[href=""],
 .team--linkedin[href="#"] { display:none !important; }
-.team--linkedin {
-  display:inline-flex;
-  width:1.125rem;
-  height:1.125rem;
-  flex-shrink:0;
-  color:#fff;
-  border-radius:.25rem;
-  align-items:center;
-  justify-content:center;
-  text-decoration:none;
-  transition:opacity .3s ease,transform .3s cubic-bezier(.16,1,.3,1);
-}
-.team--linkedin-icon { display:block; width:100%; height:100%; }
 .team--linkedin:focus-visible {
   outline:.125rem solid #fff;
   outline-offset:.25rem;
@@ -225,25 +135,19 @@
   [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
 }
 
-/* The existing shared navbar keeps its native Dark variant and button components.
-   This page-specific state accounts for nested variant bindings unsupported by MCP. */
-[data-ki-page="about"] [data-ki-nav] .nav--menu--right .button {
-  background-color:var(--_colors---main,#083a42); color:var(--_colors---white,#fff);
-}
-
 @media (prefers-reduced-motion:reduce) {
   [data-animation="team-card"] .image--absolute100,
   [data-animation="team-card"] .team--meta,
-  .team--arrow,
+  [data-ki-team-controls] .portfolio--arrow,
   .team--arrow-mark,
   .team--arrow-copy,
-  .pagination--wrapper.is--team .pagination--item,
-  .pagination--wrapper.is--team .pagination--dot::before { transition:none; }
+  [data-ki-team-pagination] .pagination--item,
+  [data-ki-team-pagination] .pagination--dot::before { transition:none; }
   [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
 }
 @media print {
   [data-animation="team-marquee"] { overflow:visible; }
   [data-animation="team-marquee"] .team--list { flex-wrap:wrap; width:100%; }
-  .team--controls { display:none; }
+  [data-ki-team-controls] { display:none; }
   [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
 }

@@ -1,9 +1,9 @@
-/* Kitown — common runtime, v1.5.52. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
+/* Kitown — common runtime, v1.6.0. Reuses the already-loaded SplitText for real masked lines. No new library is loaded.
    Standalone external file: includes navbar open/close, keyboard focus, skip link,
    Vimeo, and OH-style background parallax for images + videos. */
    (function () {
     'use strict';
-    var VERSION = '1.5.52';
+    var VERSION = '1.6.0';
     if (window.KitownMotion && typeof window.KitownMotion.refresh === 'function') {
       window.KitownMotion.refresh();
       return;
@@ -566,21 +566,6 @@
       var fontSize = parseFloat(style.fontSize), linePx = parseFloat(lh);
       return (fontSize > 0 && Number.isFinite(linePx)) ? (linePx / fontSize) : 1.2;
     }
-    function counterDigitWidth(el) {
-      var style = getComputedStyle(el);
-      var probe = document.createElement('span');
-      probe.setAttribute('aria-hidden', 'true');
-      probe.style.cssText = 'position:absolute;visibility:hidden;pointer-events:none;white-space:pre;font:' +
-        style.font + ';font-variant-numeric:tabular-nums';
-      el.appendChild(probe);
-      var max = 0, i;
-      for (i = 0; i <= 9; i++) {
-        probe.textContent = String(i);
-        max = Math.max(max, probe.getBoundingClientRect().width);
-      }
-      probe.remove();
-      return Math.max(max, 1);
-    }
     function playOdometer(el) {
       var original = (el.textContent || '').trim();
       if (!original || !/\d/.test(original)) return;
@@ -589,16 +574,10 @@
       var delay = number(el, 'counter-delay', 0.08, 0, 3);
       var digitStagger = 0.04;
       var step = counterLineEm(el);
-      var digitW = counterDigitWidth(el);
-      var height = el.getBoundingClientRect().height;
       var gsapApi = window.gsap;
       el.setAttribute('aria-label', original);
       el.classList.add('is--odometer');
       el.textContent = '';
-      if (height > 0) {
-        el.style.height = height + 'px';
-        el.style.overflow = 'hidden';
-      }
       var rollers = [];
       var strip = [];
       var i;
@@ -609,7 +588,10 @@
           mask.className = 'counter--mask';
           mask.style.height = step + 'em';
           mask.style.lineHeight = String(step);
-          mask.style.width = digitW + 'px';
+          var sizer = document.createElement('span');
+          sizer.className = 'counter--sizer';
+          sizer.textContent = char;
+          mask.appendChild(sizer);
           var roller = document.createElement('span');
           roller.className = 'counter--roller';
           roller.style.lineHeight = String(step);
@@ -633,15 +615,12 @@
       });
       var state = {el: el, done: false, tweens: [], animations: []};
       function settle() {
-        // Keep fixed digit slots so spacing does not snap back to proportional text.
-        el.style.removeProperty('height');
-        el.style.removeProperty('overflow');
+        // Keep one slot per digit so spacing does not snap back to proportional text.
         el.innerHTML = '';
         Array.from(original).forEach(function (char) {
           var span = document.createElement('span');
           if (/\d/.test(char)) {
             span.className = 'counter--digit';
-            span.style.width = digitW + 'px';
           } else {
             span.className = 'counter--static';
           }
@@ -1123,7 +1102,6 @@
         // OH-style top→bottom reveal. Animate a numeric bottom inset — browsers
         // serialize inset() inconsistently, so GSAP string tweening snaps.
         var clipProxy = { bottom: 100 };
-        var shellProps = ['display', 'position', 'inset', 'width', 'height', 'max-height', 'pointer-events', 'z-index'];
         function killMenuTimeline() {
           if (menuTimeline && typeof menuTimeline.kill === 'function') menuTimeline.kill();
           menuTimeline = null;
@@ -1140,19 +1118,12 @@
         }
         function armShell(active) {
           if (!mobile.matches) {
-            shellProps.forEach(function (prop) { menu.style.removeProperty(prop); });
+            menu.removeAttribute('data-ki-menu-shell');
             clearClip();
             return;
           }
           // Keep a full-viewport panel painted so clip-path can reveal (Webflow uses display:none).
-          menu.style.setProperty('display', 'flex', 'important');
-          menu.style.setProperty('position', 'fixed', 'important');
-          menu.style.setProperty('inset', '0px', 'important');
-          menu.style.setProperty('width', '100%', 'important');
-          menu.style.setProperty('height', '100dvh', 'important');
-          menu.style.setProperty('max-height', 'none', 'important');
-          menu.style.pointerEvents = active ? 'auto' : 'none';
-          menu.style.zIndex = active ? '2' : '0';
+          menu.setAttribute('data-ki-menu-shell', active ? 'open' : 'closed');
         }
         function hideStagger(gsapApi) {
           if (gsapApi) gsapApi.set(staggerTargets, {opacity: 0, y: 40});

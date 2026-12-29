@@ -1,10 +1,9 @@
-/* Kitown — About runtime, v1.3.7.
-   Team portraits: infinite Swiper loop with arrows + pagination dots.
-   LinkedIn icons use URLs from the live kitown.fr team data (CMS field when bound).
+/* Kitown — About runtime, v1.4.0.
+   Team portraits: infinite Swiper loop driving the native arrows and pagination dots.
    Reuses the same Swiper 14 bundle as Home (loaded on the About page). */
 (function () {
   'use strict';
-  if (window.KitownAbout && window.KitownAbout.version === '1.3.7' &&
+  if (window.KitownAbout && window.KitownAbout.version === '1.4.0' &&
       typeof window.KitownAbout.refresh === 'function') {
     window.KitownAbout.refresh();
     return;
@@ -78,122 +77,12 @@
     });
   }
 
-  // Sourced from https://kitown.fr/ team SPA payload (Laetitia has no public LinkedIn there).
-  var LINKEDIN_BY_NAME = {
-    'alexandre morineau': 'https://www.linkedin.com/in/alexandre-morineau-177576375/',
-    'pierre rakotovao': 'https://www.linkedin.com/in/pierre-rakotovao-3a9001100/',
-    'yankel bensoussan': 'https://www.linkedin.com/in/yankel-bensoussan-14881940/',
-    'marine schermesser': 'https://www.linkedin.com/in/marine-schermesser-9651b4159/',
-    'hugo de la chapelle': 'https://www.linkedin.com/in/hugo-de-la-chapelle/'
-  };
-
-  var LINKEDIN_ICON =
-    '<svg preserveAspectRatio="xMidYMid meet" width="100%" height="100%" viewBox="0 0 16 16" fill="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" class="team--linkedin-icon">' +
-    '<path d="M4 2H12C13.1046 2 14 2.89543 14 4V12C14 13.1046 13.1046 14 12 14H4C2.89543 14 2 13.1046 2 12V4C2 2.89543 2.89543 2 4 2Z" stroke-width="1.06667" stroke="currentColor"></path>' +
-    '<path d="M5.33333 7.33333V10.6667M5.33333 5.33333V5.34M8 10.6667V7.33333M8 8.66667C8 7.66667 8.66667 7.33333 9.33333 7.33333C10 7.33333 10.6667 7.66667 10.6667 8.66667V10.6667" stroke-width="1.06667" stroke-linecap="round" stroke-linejoin="round" stroke="currentColor"></path>' +
-    '</svg>';
-
-  function normalizeName(value) {
-    return String(value || '').replace(/\s+/g, ' ').trim().toLowerCase();
-  }
-
-  function linkedInUrlForCard(card) {
-    var existing = card.querySelector('[data-ki-team-linkedin], a.team--linkedin');
-    if (existing) {
-      var href = existing.getAttribute('href') || '';
-      if (/linkedin\.com/i.test(href)) return href;
-    }
-    var bound = card.getAttribute('data-ki-linkedin') ||
-      (card.querySelector('[data-ki-linkedin]') && card.querySelector('[data-ki-linkedin]').getAttribute('href'));
-    if (bound && /linkedin\.com/i.test(bound)) return bound;
-    var nameEl = card.querySelector('.is--team-name, .team--name');
-    var name = normalizeName(nameEl && nameEl.textContent);
-    return LINKEDIN_BY_NAME[name] || '';
-  }
-
-  function openLinkedInInNewTab(card) {
-    card.querySelectorAll('a.team--linkedin, a[data-ki-team-linkedin]').forEach(function (link) {
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noopener noreferrer');
-    });
-  }
-
-  function ensureLinkedInIcons(state) {
-    originals(state).forEach(function (item) {
-      var card = item.querySelector('.team--card') || item;
-      // Native Webflow CMS-bound icon takes priority; skip JS inject.
-      if (card.querySelector('[data-ki-team-linkedin], a.team--linkedin')) {
-        openLinkedInInNewTab(card);
-        return;
-      }
-      var url = linkedInUrlForCard(card);
-      if (!url) return;
-      var nameEl = card.querySelector('.is--team-name, .team--name');
-      var labelName = (nameEl && nameEl.textContent.trim()) || 'team member';
-      var row = card.querySelector('.team--name-row');
-      if (!row && nameEl && nameEl.parentNode) {
-        row = document.createElement('div');
-        row.className = 'team--name-row';
-        nameEl.parentNode.insertBefore(row, nameEl);
-        row.appendChild(nameEl);
-      }
-      var host = row || card.querySelector('.team--meta') || card;
-      var link = document.createElement('a');
-      link.className = 'team--linkedin';
-      link.setAttribute('data-ki-team-linkedin', '');
-      link.setAttribute('href', url);
-      link.setAttribute('target', '_blank');
-      link.setAttribute('rel', 'noopener noreferrer');
-      link.setAttribute('aria-label', 'LinkedIn profile of ' + labelName);
-      link.innerHTML = LINKEDIN_ICON;
-      host.appendChild(link);
-    });
-  }
-
-  function makeArrow(dir) {
-    var button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'team--arrow';
-    button.setAttribute(dir === 'prev' ? 'data-ki-team-prev' : 'data-ki-team-next', '');
-    button.setAttribute('aria-label', dir === 'prev' ? 'Previous team member' : 'Next team member');
-    button.textContent = dir === 'prev' ? '←' : '→';
-    return button;
-  }
-
-  function ensureControls(state) {
-    var existing = state.section && state.section.querySelector('[data-ki-team-controls]');
-    var controls = existing;
-    if (!controls) {
-      controls = document.createElement('div');
-      controls.className = 'team--controls';
-      controls.setAttribute('data-ki-team-controls', '');
-      state.root.insertAdjacentElement('afterend', controls);
-    }
-    state.controls = controls;
-
-    // Normalize to centered layout: prev · dots · next (no arrows wrapper).
-    var prev = controls.querySelector('[data-ki-team-prev]') || makeArrow('prev');
-    var next = controls.querySelector('[data-ki-team-next]') || makeArrow('next');
-    var pagination = controls.querySelector('[data-ki-team-pagination]');
-    if (!pagination) {
-      pagination = document.createElement('div');
-      pagination.className = 'pagination--wrapper is--team';
-      pagination.setAttribute('data-ki-team-pagination', '');
-      pagination.setAttribute('aria-label', 'Choose a team member');
-    }
-    [prev, next, pagination].forEach(function (el) {
-      if (el.parentNode) el.parentNode.removeChild(el);
-    });
-    var legacyArrows = controls.querySelector('[data-ki-team-arrows]');
-    if (legacyArrows) legacyArrows.remove();
-    controls.append(prev, pagination, next);
-
-    var toolbarArrows = state.section && state.section.querySelector('.team--toolbar [data-ki-team-arrows]');
-    if (toolbarArrows) toolbarArrows.remove();
-
-    state.pagination = pagination;
-    state.prev = prev;
-    state.next = next;
+  function bindControls(state) {
+    state.controls = state.section && state.section.querySelector('[data-ki-team-controls]');
+    if (!state.controls) return;
+    state.prev = state.controls.querySelector('[data-ki-team-prev]');
+    state.next = state.controls.querySelector('[data-ki-team-next]');
+    state.pagination = state.controls.querySelector('[data-ki-team-pagination]');
     enhanceArrow(state.prev);
     enhanceArrow(state.next);
   }
@@ -211,30 +100,22 @@
     if (!state.pagination) return;
     var count = Math.max(originals(state).length, 1);
     var bullets = Array.from(state.pagination.querySelectorAll('[data-ki-team-dot]'));
+    if (!bullets.length) return;
+    // One dot per CMS member: clone the native dot when the team grows.
     while (bullets.length < count) {
-      var item = document.createElement('div');
-      item.className = 'pagination--item';
-      item.setAttribute('data-ki-team-dot', '');
-      item.setAttribute('role', 'button');
-      item.setAttribute('tabindex', '0');
-      var index = bullets.length;
-      item.setAttribute('aria-label', 'Show team member ' + (index + 1));
-      var dot = document.createElement('div');
-      dot.className = 'pagination--dot';
-      dot.setAttribute('aria-hidden', 'true');
-      dot.setAttribute('data-ki-team-dot-mark', '');
-      item.appendChild(dot);
+      var item = bullets[0].cloneNode(true);
+      item.removeAttribute('id');
+      item.removeAttribute('data-ki-team-dot-bound');
+      item.setAttribute('aria-label', 'Show team member ' + (bullets.length + 1));
       state.pagination.appendChild(item);
       bullets.push(item);
     }
-    while (bullets.length > count) {
-      var extra = bullets.pop();
-      if (extra && extra.parentNode) extra.parentNode.removeChild(extra);
-    }
-    state.bullets = bullets;
-    bullets.forEach(function (bullet, index) {
+    bullets.forEach(function (bullet, index) { bullet.hidden = index >= count; });
+    state.bullets = bullets.slice(0, count);
+    state.bullets.forEach(function (bullet, index) {
       if (bullet.getAttribute('data-ki-team-dot-bound') === 'true') return;
       bullet.setAttribute('data-ki-team-dot-bound', 'true');
+      state.cleanups.push(function () { bullet.removeAttribute('data-ki-team-dot-bound'); });
       listen(state, bullet, 'click', function () { select(state, index); });
       listen(state, bullet, 'keydown', function (event) {
         if (event.key === 'Enter' || event.key === ' ') {
@@ -427,12 +308,8 @@
 
     root.setAttribute('data-ki-team-slider', 'true');
     root.setAttribute('aria-roledescription', 'carousel');
-    root.removeAttribute('data-ki-marquee-ready');
-    root.removeAttribute('data-ki-marquee-dragging');
-    root.removeAttribute('data-ki-marquee-mode');
 
-    ensureLinkedInIcons(state);
-    ensureControls(state);
+    bindControls(state);
     syncPagination(state);
 
     if (state.prev) listen(state, state.prev, 'click', function () { step(state, -1); });
@@ -445,7 +322,7 @@
       }
     });
 
-    root.addEventListener('keydown', function (event) {
+    listen(state, root, 'keydown', function (event) {
       if (event.target.closest('a,input,textarea,select,button')) return;
       var nextIndex = event.key === 'ArrowRight' ? realIndex(state) + 1
         : event.key === 'ArrowLeft' ? realIndex(state) - 1
@@ -498,13 +375,12 @@
       state.root.removeAttribute('data-ki-team-slider');
       state.root.classList.remove('swiper', 'is--team');
       if (state.track) state.track.classList.remove('swiper-wrapper');
-      if (state.controls && state.controls.parentNode) state.controls.parentNode.removeChild(state.controls);
     });
     states.clear();
   }
 
   window.KitownAbout = {
-    version: '1.3.7',
+    version: '1.4.0',
     config: config,
     refresh: refresh,
     destroy: destroy,

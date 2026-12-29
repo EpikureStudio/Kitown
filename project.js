@@ -1,4 +1,4 @@
-/* Kitown — Portfolio template, v1.2.0.
+/* Kitown — Portfolio template, v1.3.0.
    Depends on the already-used Swiper bundle; never loads GSAP or another runtime.
    Native CMS fields and shared data-animation hooks remain editable in Webflow. */
    (function () {
@@ -62,18 +62,12 @@
       var mark = dot.querySelector('.pagination--dot, .project--pagination-dot');
       if (mark) mark.classList.toggle('is--active', selected);
     }
-    function makeDot() {
-      var item = document.createElement('div'), dot = document.createElement('div');
-      item.className = 'pagination--item'; item.setAttribute('role', 'button'); item.tabIndex = 0;
-      dot.className = 'pagination--dot'; dot.setAttribute('aria-hidden', 'true');
-      item.appendChild(dot); return item;
-    }
     function optionalContent(root) {
       var address = text(root.querySelector('#project-map-address'));
-      root.querySelectorAll('.project--hero-copy > .body--15,#project-location').forEach(function (label) {
+      root.querySelectorAll('.project--hero-copy > .text-style-large,.project--hero-copy > .body--15,#project-location').forEach(function (label) {
         if (!text(label) && address) { label.classList.remove('w-dyn-bind-empty'); label.textContent = address; }
       });
-      root.querySelectorAll('.project--secondary-metric').forEach(function (card) { show(card, !!text(card.querySelector('.body--15, .project--field-value'))); });
+      root.querySelectorAll('.project--secondary-metric').forEach(function (card) { show(card, !!text(card.querySelector('.text-style-large, .body--15, .project--field-value'))); });
       var intro = root.querySelector('.section.is--project-intro');
       if (intro) {
         show(intro.querySelector('#project-intro'), !!text(intro.querySelector('#project-intro')));
@@ -111,9 +105,9 @@
       var originalDots = Array.from(region.querySelectorAll('[data-project-page]'));
       var removed = [], generatedDots = [];
       var pagination = region.querySelector('.pagination--wrapper, .project--pagination');
-      if (pagination) {
+      if (pagination && originalDots.length) {
         while (originalDots.length < all.length) {
-          var dot = originalDots.length ? originalDots[0].cloneNode(true) : makeDot();
+          var dot = originalDots[0].cloneNode(true);
           dot.removeAttribute('id');
           dot.setAttribute('data-project-page', String(originalDots.length));
           pagination.appendChild(dot); originalDots.push(dot); generatedDots.push(dot);
@@ -195,6 +189,16 @@
     function initGallery(root, state) {
       var section = root.querySelector('.section.is--project-gallery');
       if (!section) return;
+      // CMS photographs follow a repeating tall / short / wide rhythm.
+      var pattern = ['is--tall', 'is--short', 'is--wide', 'is--short', 'is--tall'];
+      section.querySelectorAll('[data-project-gallery-list]').forEach(function (list) {
+        list.querySelectorAll('[data-project-open]').forEach(function (card, i) {
+          card.classList.remove('is--tall', 'is--short', 'is--wide');
+          card.classList.add(pattern[i % pattern.length]);
+          card.setAttribute('data-project-open', String(i + 1));
+          card.setAttribute('aria-label', 'Enlarge residence photograph ' + (i + 1));
+        });
+      });
       var cards = Array.from(section.querySelectorAll('[data-project-open]')).filter(function (card) {
         var valid = image(card.querySelector('img')); show(card.closest('.w-dyn-item') || card, valid); return valid;
       });
@@ -210,21 +214,16 @@
       if (!target || !close) return;
       var active = 0, trigger = null, oldOverflow = null, backdropPointer = false;
       enhanceArrow(prev); enhanceArrow(next);
-      var pagination = document.createElement('div');
-      pagination.className = 'pagination--wrapper';
-      pagination.setAttribute('aria-label', 'Choose a gallery photo');
-      var dots = cards.map(function (_, i) {
-        var dot = makeDot(); pagination.appendChild(dot);
+      var pagination = dialog.querySelector('[data-project-lightbox-pagination]');
+      var template = pagination && pagination.querySelector('.pagination--item');
+      var dots = !template ? [] : cards.map(function (_, i) {
+        var dot = i ? template.cloneNode(true) : template;
+        if (i) { dot.removeAttribute('id'); pagination.appendChild(dot); }
         button(dot, function () { paint(i); }, state.cleanups);
         return dot;
       });
-      if (status && status.parentNode) {
-        status.parentNode.insertBefore(pagination, status);
-        status.classList.add('project--sr-only');
-      } else if (next && next.parentNode) next.parentNode.insertBefore(pagination, next);
-      state.destroyers.push(function () {
-        pagination.remove(); if (status) status.classList.remove('project--sr-only');
-      });
+      dots.forEach(function (dot, index) { paintDot(dot, index === 0, 'Show gallery photo ' + (index + 1) + ' of ' + cards.length); });
+      state.destroyers.push(function () { dots.slice(1).forEach(function (dot) { dot.remove(); }); });
       function paint(i) {
         active = Math.max(0, Math.min(i, cards.length - 1));
         var source = cards[active].querySelector('img');
@@ -252,7 +251,7 @@
       button(next, function () { paint(active + 1); }, state.cleanups);
       on(dialog, 'close', restore, false, state.cleanups);
       on(dialog, 'keydown', function (event) {
-        if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { event.preventDefault(); paint(event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : active + (event.key === 'ArrowRight' ? 1 : -1)); if (pagination.contains(document.activeElement)) dots[active].focus(); }
+        if (['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) { event.preventDefault(); paint(event.key === 'Home' ? 0 : event.key === 'End' ? cards.length - 1 : active + (event.key === 'ArrowRight' ? 1 : -1)); if (pagination && pagination.contains(document.activeElement)) dots[active].focus(); }
       }, false, state.cleanups);
       on(dialog, 'pointerdown', function (event) { backdropPointer = event.target === dialog || event.target.classList.contains('project--lightbox-inner'); }, false, state.cleanups);
       on(dialog, 'click', function (event) {
@@ -309,7 +308,7 @@
     on(window, 'pageshow', refresh);
     on(window, 'load', refresh, { once: true });
     window.KitownProject = {
-      version: '1.1.0', config: config, errors: errors, refresh: refresh,
+      version: '1.3.0', config: config, errors: errors, refresh: refresh,
       rebuild: function () { roots.forEach(function (state, root) { detach(root, state); }); refresh(); },
       destroy: function () { roots.forEach(function (state, root) { detach(root, state); }); cleanups.forEach(function (fn) { fn(); }); delete window.KitownProject; },
       get sliderCount() { return Array.from(roots.values()).filter(function (state) { return !!state.slider; }).length; }
