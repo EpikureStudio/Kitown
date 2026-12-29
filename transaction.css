@@ -1,0 +1,78 @@
+/* This file holds only what Webflow cannot do natively.
+   Kitown — Transactions template, v1.0.0.
+   Load after style.css and Swiper. Shared animations and menu remain in script.js. */
+
+[data-ki-page="transaction"] [hidden] { display:none !important; }
+body:has([data-ki-lightbox][open]) { overflow:hidden; }
+
+/* Empty CMS fields, hidden before transaction.js removes them. */
+[data-ki-optional]:has([data-ki-value]:is(.w-dyn-bind-empty,:empty)),
+[data-ki-richtext]:not(.w-dyn-bind-empty) + [data-ki-excerpt],
+[data-ki-block]:has(> [data-ki-richtext="amenities"].w-dyn-bind-empty),
+[data-ki-block="nearby"]:has([data-ki-richtext].w-dyn-bind-empty) { display:none; }
+
+/* Gallery: a CMS collection list placed in the hero only feeds the slider. */
+[data-ki-page="transaction"] section:has([data-ki-gallery]) .w-dyn-list { display:none !important; }
+[data-ki-gallery-nav]:not([data-ki-ready]),
+[data-ki-gallery-open]:not([data-ki-ready]) { visibility:hidden; }
+[data-ki-gallery-track] { transition-timing-function:cubic-bezier(.22,1,.36,1); }
+[data-ki-gallery-slide] img { user-select:none; -webkit-user-drag:none; }
+
+/* Same arrow hover as the Portfolio template. */
+[data-ki-page="transaction"] .portfolio--arrow { --ki-arrow-dir:1; -webkit-tap-highlight-color:transparent; }
+[data-ki-page="transaction"] :is([data-ki-gallery-prev],[data-ki-lightbox-prev]) { --ki-arrow-dir:-1; }
+[data-ki-page="transaction"] :is(.portfolio--arrow-mark,.portfolio--arrow-copy) {
+  display:flex; width:100%; height:100%; align-items:center; justify-content:center;
+  transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
+}
+[data-ki-page="transaction"] .portfolio--arrow-copy { position:absolute; inset:0; transform:translateX(calc(var(--ki-arrow-dir) * -120%)); }
+[data-ki-page="transaction"] .portfolio--arrow:focus-visible .portfolio--arrow-mark { transform:translateX(calc(var(--ki-arrow-dir) * 120%)); }
+[data-ki-page="transaction"] .portfolio--arrow:focus-visible .portfolio--arrow-copy { transform:translateX(0); }
+[data-ki-gallery] :focus-visible, [data-ki-lightbox] :focus-visible { outline:.125rem solid #fff; outline-offset:.25rem; }
+
+[data-ki-lightbox]:not([open]) { display:none; }
+[data-ki-lightbox]::backdrop { background-color:rgba(4,20,24,.8); }
+[data-ki-lightbox-image] { user-select:none; }
+
+/* Keep the extra room of the reveal mask without shifting the layout. */
+[data-ki-page="transaction"] .heading-style-48 .text--line-mask.is--roomy:first-child { margin-top:-.1667em; }
+[data-ki-page="transaction"] .heading-style-48 .text--line-mask.is--roomy:last-child { margin-bottom:-.1667em; }
+
+/* Children of CMS rich text cannot be styled from a Webflow class. */
+[data-ki-richtext="description"] > * { margin:0; }
+[data-ki-richtext="description"] > p ~ p { color:var(--_colors---gray,#747f80); }
+
+[data-ki-richtext]:is([data-ki-richtext="amenities"],[data-ki-richtext="nearby"]) > :is(ul,ol) {
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:1.25rem;
+  margin:0; padding:0; list-style:none; overflow:visible;
+}
+[data-ki-richtext][data-ki-richtext="nearby"] > :is(ul,ol) { grid-template-columns:repeat(2,minmax(0,1fr)); column-gap:2.5rem; }
+[data-ki-richtext]:is([data-ki-richtext="amenities"],[data-ki-richtext="nearby"]) li {
+  display:flex; align-items:center; gap:.75rem; margin:0; min-width:0;
+}
+[data-ki-richtext="nearby"] li { gap:1rem; }
+
+[data-ki-map] iframe { display:block; width:100%; height:100%; border:0; }
+
+/* Form and contact states, shared with the Contact page. */
+[data-ki-page="transaction"] .form--input::placeholder { color:#747f80; opacity:.7; }
+[data-ki-page="transaction"] .form--input:is(:focus,:focus-visible) {
+  border-color:var(--_colors---main,#083a42); outline:none;
+  box-shadow:0 0 0 .0625rem var(--_colors---main,#083a42), 0 0 0 .3125rem rgba(8,58,66,.14);
+}
+[data-ki-page="transaction"] .form--contact [type="submit"]:disabled { opacity:.65; cursor:wait; }
+[data-ki-page="transaction"] .form--contact [type="submit"]:focus-visible { outline-color:var(--_colors---main,#083a42); }
+[data-ki-page="transaction"] .contact--link:focus-visible { outline:.125rem solid currentColor; outline-offset:.25rem; text-decoration:underline; }
+
+@media (hover:hover) and (pointer:fine) {
+  [data-ki-page="transaction"] .portfolio--arrow:hover { background-color:#083a42; color:#fff; }
+  [data-ki-page="transaction"] .portfolio--arrow:hover .portfolio--arrow-mark { transform:translateX(calc(var(--ki-arrow-dir) * 120%)); }
+  [data-ki-page="transaction"] .portfolio--arrow:hover .portfolio--arrow-copy { transform:translateX(0); }
+  [data-ki-page="transaction"] .contact--link:hover { text-decoration:underline; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  [data-ki-page="transaction"] :is(.portfolio--arrow,.portfolio--arrow-mark,.portfolio--arrow-copy,.transaction--back,[data-ki-gallery-fill]) { transition:none; }
+  [data-ki-page="transaction"] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark { transform:none; }
+  [data-ki-page="transaction"] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:translateX(calc(var(--ki-arrow-dir) * -120%)); }
+}

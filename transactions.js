@@ -1,4 +1,4 @@
-/* Kitown — Transactions listing, v1.1.0.
+/* Kitown — Transactions listing, v1.2.0.
    data-ki-transactions="6" sets how many cards are shown per batch.
    The shared button component inside [data-ki-transactions-actions] loads the next batch. */
 (function () {
@@ -8,9 +8,13 @@
     if (root.hasAttribute('data-ki-transactions-ready')) return;
     root.setAttribute('data-ki-transactions-ready', '');
 
-    // Until the detail template exists, cards keep a placeholder link.
-    root.querySelectorAll('.transaction--card[href="#"]').forEach(function (card) {
-      card.removeAttribute('href');
+    // A link set natively in Webflow ("Current Transaction") wins over this fallback.
+    root.querySelectorAll('.transaction--card').forEach(function (card) {
+      var href = card.getAttribute('href');
+      if (href && href !== '#') return;
+      var slug = (card.getAttribute('data-ki-slug') || '').trim();
+      if (slug) card.setAttribute('href', '/transaction/' + encodeURIComponent(slug));
+      else card.removeAttribute('href');
     });
 
     var actions = root.querySelector('[data-ki-transactions-actions]');
