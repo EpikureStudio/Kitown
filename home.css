@@ -1,5 +1,5 @@
 /* This file holds only what Webflow cannot do natively.
-   Kitown — Home motion, v1.6.2. Load after style.css and the existing Swiper CSS.
+   Kitown — Home motion, v1.6.3. Load after style.css and the existing Swiper CSS.
    Background parallax CSS lives in style.css (OH Architecture scrub model).
    Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left).
    Editorial image swap is a BBF-style opacity crossfade.
@@ -197,4 +197,5 @@
 }
 
 /* Keep the 56/64 rhythm of the Transactions heading inside the 1.5em roomy masks. */
+#transactions-title:has(> .text--line-mask) { display:flex; flex-direction:column; }
 #transactions-title .text--line-mask.is--roomy { margin-top:-.17857em; margin-bottom:-.17857em; }
