@@ -1,4 +1,4 @@
-/* Kitown — Transactions template, v1.1.0.
+/* Kitown — Transactions template, v1.2.0.
    Content and layout live in Webflow. This file removes empty CMS fields,
    picks the nearby icons, and runs the gallery, lightbox and map.
 
@@ -6,7 +6,9 @@
    items it hides are dropped too, so empty groups and blocks still collapse.
 
    Gallery: put a Collection List bound to "Gallery" anywhere inside the hero section,
-   for example in [data-ki-gallery], with an Image in its item. Its photos join the slider. */
+   for example in [data-ki-gallery], with an Image in its item. Its photos join the slider.
+   data-ki-gallery="pair" follows the native slide width (two photos on desktop).
+   The slide marked "preview" only fills the second slot in the Designer. */
 (function () {
   'use strict';
 
@@ -167,6 +169,8 @@
     var cover = one(region, '[data-ki-gallery-slide]');
     var nav = all(region, '[data-ki-gallery-nav]'), opener = one(region, '[data-ki-gallery-open]');
     if (!container || !track || !cover) return;
+    var pair = region.getAttribute('data-ki-gallery') === 'pair';
+    all(track, '[data-ki-gallery-slide="preview"]').forEach(drop);
 
     var shell = cover.cloneNode(true);
     var slides = source(one(cover, 'img')) ? [cover] : [];
@@ -192,7 +196,11 @@
     });
 
     var total = slides.length;
-    if (total < 2) { nav.forEach(drop); drop(opener); return; }
+    if (total < 2) {
+      nav.forEach(drop); drop(opener);
+      if (pair) region.setAttribute('data-ki-gallery-single', '');
+      return;
+    }
 
     var prev = one(region, '[data-ki-gallery-prev]'), next = one(region, '[data-ki-gallery-next]');
     var count = one(region, '[data-ki-gallery-count]'), fill = one(region, '[data-ki-gallery-fill]');
@@ -203,17 +211,30 @@
       active = wrap(i);
       if (count) count.textContent = pad(active + 1) + ' / ' + pad(total);
       if (fill) fill.style.width = ((active + 1) / total * 100) + '%';
-      if (!slider) slides.forEach(function (slide, j) { slide.hidden = j !== active; });
+      if (!slider && pair) track.prepend(slides[active], slides[wrap(active + 1)]);
+      else if (!slider) slides.forEach(function (slide, j) { slide.hidden = j !== active; });
       // Load the neighbours so the next photo is ready.
-      [active - 1, active, active + 1].forEach(function (j) { one(slides[wrap(j)], 'img').loading = 'eager'; });
+      [active - 1, active, active + 1, active + 2].forEach(function (j) { one(slides[wrap(j)], 'img').loading = 'eager'; });
     }
 
     if (typeof window.Swiper === 'function') {
-      var loop = total > 2;
+      var loop = pair || total > 2;
+      // An endless loop with two photos in view needs enough slides: repeat short galleries.
+      if (pair) {
+        while (track.children.length < 8) {
+          slides.forEach(function (slide) {
+            var copy = slide.cloneNode(true);
+            one(copy, 'img').loading = 'eager';
+            track.appendChild(copy);
+          });
+        }
+      }
       // Swiper fires these while it is still being constructed.
       var sync = function (s) { if (slider) paint(s.realIndex); };
       slider = new window.Swiper(container, {
-        slidesPerView: 1, spaceBetween: 0, speed: speed(), loop: loop, rewind: !loop,
+        slidesPerView: pair ? 'auto' : 1, spaceBetween: 0, speed: speed(), loop: loop, rewind: !loop,
+        loopAdditionalSlides: pair ? 2 : 0, loopPreventsSliding: !pair,
+        a11y: { enabled: !pair },
         grabCursor: true, keyboard: { enabled: false },
         on: { slideChange: sync, realIndexChange: sync }
       });
