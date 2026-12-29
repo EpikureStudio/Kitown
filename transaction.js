@@ -1,4 +1,4 @@
-/* Kitown — Transactions template, v1.2.0.
+/* Kitown — Transactions template, v1.3.0.
    Content and layout live in Webflow. This file removes empty CMS fields,
    picks the nearby icons, and runs the gallery, lightbox and map.
 
@@ -211,17 +211,17 @@
       active = wrap(i);
       if (count) count.textContent = pad(active + 1) + ' / ' + pad(total);
       if (fill) fill.style.width = ((active + 1) / total * 100) + '%';
-      if (!slider && pair) track.prepend(slides[active], slides[wrap(active + 1)]);
+      if (!slider && pair) track.prepend.apply(track, slides.slice(active).concat(slides.slice(0, active)));
       else if (!slider) slides.forEach(function (slide, j) { slide.hidden = j !== active; });
       // Load the neighbours so the next photo is ready.
-      [active - 1, active, active + 1, active + 2].forEach(function (j) { one(slides[wrap(j)], 'img').loading = 'eager'; });
+      [active - 1, active, active + 1, active + 2, active + 3].forEach(function (j) { one(slides[wrap(j)], 'img').loading = 'eager'; });
     }
 
     if (typeof window.Swiper === 'function') {
       var loop = pair || total > 2;
-      // An endless loop with two photos in view needs enough slides: repeat short galleries.
+      // An endless loop with several photos in view needs enough slides: repeat short galleries.
       if (pair) {
-        while (track.children.length < 8) {
+        while (track.children.length < 10) {
           slides.forEach(function (slide) {
             var copy = slide.cloneNode(true);
             one(copy, 'img').loading = 'eager';
@@ -233,7 +233,7 @@
       var sync = function (s) { if (slider) paint(s.realIndex); };
       slider = new window.Swiper(container, {
         slidesPerView: pair ? 'auto' : 1, spaceBetween: 0, speed: speed(), loop: loop, rewind: !loop,
-        loopAdditionalSlides: pair ? 2 : 0, loopPreventsSliding: !pair,
+        loopAdditionalSlides: pair ? 3 : 0, loopPreventsSliding: !pair,
         a11y: { enabled: !pair },
         grabCursor: true, keyboard: { enabled: false },
         on: { slideChange: sync, realIndexChange: sync }

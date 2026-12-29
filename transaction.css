@@ -1,5 +1,5 @@
 /* This file holds only what Webflow cannot do natively.
-   Kitown — Transactions template, v1.2.0.
+   Kitown — Transactions template, v1.3.0.
    Load after style.css and Swiper. Shared animations and menu remain in script.js. */
 
 [data-ki-page="transaction"] [hidden] { display:none !important; }
@@ -57,13 +57,14 @@ body:has([data-ki-lightbox][open]) { overflow:hidden; }
 
 @media (hover:hover) and (pointer:fine) {
   [data-ki-page="transaction"] .portfolio--arrow:hover { background-color:#083a42; color:#fff; }
+  [data-ki-gallery-open] .project--expand:hover { background-color:#fff; color:#083a42; }
   [data-ki-page="transaction"] .portfolio--arrow:hover .portfolio--arrow-mark { transform:translateX(calc(var(--ki-arrow-dir) * 120%)); }
   [data-ki-page="transaction"] .portfolio--arrow:hover .portfolio--arrow-copy { transform:translateX(0); }
   [data-ki-page="transaction"] .contact--link:hover { text-decoration:underline; }
 }
 
 @media (prefers-reduced-motion:reduce) {
-  [data-ki-page="transaction"] :is(.portfolio--arrow,.portfolio--arrow-mark,.portfolio--arrow-copy,[data-ki-gallery-fill]) { transition:none; }
+  [data-ki-page="transaction"] :is(.portfolio--arrow,.portfolio--arrow-mark,.portfolio--arrow-copy,.project--expand,[data-ki-gallery-fill]) { transition:none; }
   [data-ki-page="transaction"] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-mark { transform:none; }
   [data-ki-page="transaction"] .portfolio--arrow:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:translateX(calc(var(--ki-arrow-dir) * -120%)); }
 }
