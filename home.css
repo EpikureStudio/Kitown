@@ -1,5 +1,5 @@
 /* This file holds only what Webflow cannot do natively.
-   Kitown — Home motion, v1.6.0. Load after style.css and the existing Swiper CSS.
+   Kitown — Home motion, v1.6.1. Load after style.css and the existing Swiper CSS.
    Background parallax CSS lives in style.css (OH Architecture scrub model).
    Portfolio arrows use the BBF/CTA arrow-swap (exit right, enter from left).
    Editorial image swap is a BBF-style opacity crossfade.
@@ -163,4 +163,35 @@
 }
 @media print {
   [data-ki-slider-kind="gallery"] [data-ki-slider-controls] { display:none !important; }
+}
+
+/* Transactions cards — same behaviour as transactions.css.
+   Drop the separator when either side of the location is empty. */
+.w-dyn-bind-empty + .transaction--dot,
+.transaction--dot:has(+ .w-dyn-bind-empty) { display:none; }
+
+.transaction--card:focus-visible { outline:.125rem solid currentColor; outline-offset:.5rem; }
+
+/* Same hover as the Home portfolio cards: slight clip inset + image zoom.
+   `scale` keeps the zoom independent of the parallax transform. */
+.transaction--card { --ki-card-radius:var(--_sizes---radius-8,.5rem); }
+.transaction--card .transaction--media {
+  clip-path:inset(0 round var(--ki-card-radius));
+  transition:clip-path .2s ease-out;
+}
+.transaction--card .transaction--media img {
+  scale:1;
+  transition:scale .2s ease-out;
+}
+.transaction--card:focus-visible .transaction--media { clip-path:inset(1% round var(--ki-card-radius)); }
+.transaction--card:focus-visible .transaction--media img { scale:1.025; }
+@media (hover:hover) and (pointer:fine) {
+  .transaction--card:hover .transaction--media { clip-path:inset(1% round var(--ki-card-radius)); }
+  .transaction--card:hover .transaction--media img { scale:1.025; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .transaction--card .transaction--media,
+  .transaction--card .transaction--media img { transition:none; }
+  .transaction--card:is(:hover,:focus-visible) .transaction--media { clip-path:inset(0 round var(--ki-card-radius)); }
+  .transaction--card:is(:hover,:focus-visible) .transaction--media img { scale:none; }
 }

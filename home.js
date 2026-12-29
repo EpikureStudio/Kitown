@@ -1,4 +1,4 @@
-/* Kitown — Home runtime, v1.5.10.
+/* Kitown — Home runtime, v1.5.11.
    Reuses the single Swiper bundle already loaded on Home. No autoplay or loop.
    Background parallax lives in script.js (OH Architecture scrub model).
    Editorial big/small images crossfade on click (BBF projects-style opacity).
@@ -7,7 +7,7 @@
    Can load before or after script.js; all modules tolerate absent elements. */
    (function () {
     'use strict';
-    var VERSION = '1.5.10';
+    var VERSION = '1.5.11';
     if (window.KitownHome && typeof window.KitownHome.refresh === 'function') {
       window.KitownHome.refresh(); return;
     }
@@ -602,6 +602,17 @@
         measureProcess(state); updateProcess(state, 16, true);
       });
     }
+    // Same fallback as transactions.js: a link set natively in Webflow wins.
+    function initTransactionLinks() {
+      if (editing()) return;
+      document.querySelectorAll('[data-ki-transactions] .transaction--card').forEach(function (card) {
+        var href = card.getAttribute('href');
+        if (href && href !== '#') return;
+        var slug = (card.getAttribute('data-ki-slug') || '').trim();
+        if (slug) card.setAttribute('href', '/transaction/' + encodeURIComponent(slug));
+        else card.removeAttribute('href');
+      });
+    }
     function refresh() {
       if (!booted) return;
       // CMS removals release observers, maps and owned Swiper instances.
@@ -614,7 +625,7 @@
         if (!root.isConnected) { if (state.observer) state.observer.disconnect(); processes.delete(root); }
       });
       safely('slider', initSliders); safely('process', initProcesses); safely('Key Figures',initFigures);
-      safely('image swap', initImageSwaps);
+      safely('image swap', initImageSwaps); safely('transaction links', initTransactionLinks);
     }
     function boot() {
       if (booted) return; booted = true; refresh();
