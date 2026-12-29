@@ -1,4 +1,4 @@
-/* Kitown — Transactions template, v1.0.0.
+/* Kitown — Transactions template, v1.0.1.
    Content and layout live in Webflow. This file removes empty CMS fields,
    decorates the rich text lists, and runs the gallery, lightbox and map.
 
@@ -277,7 +277,8 @@
 
     if (typeof window.Swiper === 'function') {
       var loop = total > 2;
-      var sync = function (s) { paint(s.realIndex); };
+      // Swiper fires these while it is still being constructed.
+      var sync = function (s) { if (slider) paint(s.realIndex); };
       slider = new window.Swiper(container, {
         slidesPerView: 1, spaceBetween: 0, speed: speed(), loop: loop, rewind: !loop,
         grabCursor: true, keyboard: { enabled: false },
