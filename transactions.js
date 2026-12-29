@@ -1,5 +1,6 @@
-/* Kitown — Transactions listing, v1.0.0.
-   data-ki-transactions="6" sets how many cards are shown per batch. */
+/* Kitown — Transactions listing, v1.1.0.
+   data-ki-transactions="6" sets how many cards are shown per batch.
+   The shared button component inside [data-ki-transactions-actions] loads the next batch. */
 (function () {
   'use strict';
 
@@ -13,8 +14,8 @@
     });
 
     var actions = root.querySelector('[data-ki-transactions-actions]');
-    var button = root.querySelector('[data-ki-transactions-more]');
-    if (!actions || !button) return;
+    var button = actions && actions.querySelector('a, button');
+    if (!button) return;
 
     var items = Array.from(root.querySelectorAll('.transactions--item'));
     var step = parseInt(root.getAttribute('data-ki-transactions'), 10) || 6;
@@ -38,6 +39,7 @@
 
     if (button.tagName === 'A') {
       button.setAttribute('href', '#');
+      button.setAttribute('role', 'button');
       button.addEventListener('keydown', function (event) {
         if (event.key === ' ') more(event);
       });
