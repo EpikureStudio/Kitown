@@ -1,0 +1,153 @@
+/* This file holds only what Webflow cannot do natively.
+   Kitown — Style guide, v1.0.0. Load after style.css.
+   Repeats the hover, focus and state styles of the other pages so the samples behave like the originals. */
+
+/* Navbar links, same roll as the real navbar. */
+[data-ki-nav-demo] :is(.button--text,.button--label-mask) { line-height:1.5; }
+[data-ki-nav-demo] [data-ki-button-mode="roll"] [data-ki-link] { line-height:1.5; text-shadow:0 1.5em 0 currentColor; }
+[data-ki-nav-demo] [data-ki-button-mode="roll"][data-ki-hover="true"] [data-ki-link] { transform:translateY(-1.5em); }
+
+/* Slider arrows: the glyph leaves and a copy enters from the other side. */
+[data-ki-page="styleguide"] [data-ki-arrow] { --ki-arrow-dir:1; -webkit-tap-highlight-color:transparent; }
+[data-ki-page="styleguide"] a[data-ki-arrow="prev"] { --ki-arrow-dir:-1; }
+[data-ki-page="styleguide"] :is(.portfolio--arrow-mark,.portfolio--arrow-copy) {
+  display:flex; width:100%; height:100%; align-items:center; justify-content:center;
+  transition:transform var(--ki-button-duration,.545s) cubic-bezier(.16,1,.3,1);
+}
+[data-ki-page="styleguide"] .portfolio--arrow-copy { position:absolute; inset:0; transform:translateX(calc(var(--ki-arrow-dir) * -120%)); }
+[data-ki-page="styleguide"] [data-ki-arrow]:focus-visible { outline:.125rem solid #083a42; outline-offset:.25rem; }
+[data-ki-page="styleguide"] :is(a[data-ki-arrow],[data-ki-demo-control]):focus-visible { outline:.125rem solid #fff; outline-offset:.25rem; }
+[data-ki-page="styleguide"] [data-ki-arrow]:focus-visible .portfolio--arrow-mark { transform:translateX(calc(var(--ki-arrow-dir) * 120%)); }
+[data-ki-page="styleguide"] [data-ki-arrow]:focus-visible .portfolio--arrow-copy { transform:translateX(0); }
+
+/* Slider dots: thick border = filled, thin border = ring. */
+[data-ki-dots] .pagination--item { color:#c5cdce; transition:color .3s cubic-bezier(.16,1,.3,1); }
+[data-ki-dots] .pagination--item.is--active { color:#083a42; }
+[data-ki-dots] .pagination--item:focus-visible { outline:.125rem solid #083a42; outline-offset:.125rem; border-radius:999rem; }
+[data-ki-dots] .pagination--dot,
+[data-ki-dots] .pagination--dot.is--active {
+  position:relative; width:.5rem; height:.5rem;
+  background-color:transparent !important; border:0 !important;
+}
+[data-ki-dots] .pagination--dot::before {
+  content:""; position:absolute; inset:0; box-sizing:border-box;
+  border-radius:999rem; border:.25rem solid currentColor;
+  transition:border-width .3s cubic-bezier(.16,1,.3,1);
+}
+[data-ki-dots] .pagination--dot.is--active::before { border-width:.125rem; }
+
+/* Children of CMS rich text cannot be styled from a Webflow class. */
+[data-ki-richtext="description"] > * { margin:0; }
+[data-ki-richtext="description"] > p ~ p { color:var(--_colors---gray,#747f80); }
+
+/* Form and link states, shared with the Contact page. */
+[data-ki-page="styleguide"] .form--input::placeholder { color:#747f80; opacity:.7; }
+[data-ki-page="styleguide"] .form--input:is(:focus,:focus-visible) {
+  border-color:var(--_colors---main,#083a42); outline:none;
+  box-shadow:0 0 0 .0625rem var(--_colors---main,#083a42), 0 0 0 .3125rem rgba(8,58,66,.14);
+}
+[data-ki-page="styleguide"] .form--contact [type="submit"]:focus-visible { outline-color:var(--_colors---main,#083a42); }
+[data-ki-page="styleguide"] .contact--link:focus-visible { outline:.125rem solid currentColor; outline-offset:.25rem; text-decoration:underline; }
+[data-ki-page="styleguide"] .contact--social-links .social--link { transition:color .35s ease,background-color .35s ease,border-color .35s ease; }
+[data-ki-page="styleguide"] .contact--social-links .social--icon { transform:none; translate:none; rotate:none; scale:none; }
+[data-ki-page="styleguide"] .contact--social-links .social--link:focus-visible {
+  color:#fff; background-color:var(--_colors---main,#083a42);
+  border-color:var(--_colors---main,#083a42); outline-color:var(--_colors---main,#083a42);
+}
+
+/* Demo forms never send. They only show the success state. */
+[data-ki-demo-form="sent"] > form { display:none; }
+[data-ki-demo-form="sent"] > .w-form-done { display:block; }
+
+/* Portfolio cards: slight clip inset + image zoom, as on Home. */
+[data-ki-card] { --ki-slide-radius:var(--_sizes---radius-8,.5rem); }
+[data-ki-card] .portfolio--item { clip-path:inset(0 round var(--ki-slide-radius)); transition:clip-path .2s ease-out; }
+[data-ki-card] [data-ki-slide-image] { transform:scale(1); transition:transform .2s ease-out; }
+[data-ki-card] .portfolio--item:has(:focus-visible) { clip-path:inset(1% round var(--ki-slide-radius)); }
+[data-ki-card] .portfolio--item:has(:focus-visible) [data-ki-slide-image] { transform:scale(1.025); }
+
+@media (hover:hover) and (pointer:fine) {
+  [data-ki-nav-demo] [data-ki-button-mode="roll"]:hover [data-ki-link] { transform:translateY(-1.5em); }
+  [data-ki-page="styleguide"] [data-ki-arrow]:not(:disabled):hover { background-color:#083a42; color:#fff; }
+  [data-ki-page="styleguide"] [data-ki-arrow]:not(:disabled):hover .portfolio--arrow-mark { transform:translateX(calc(var(--ki-arrow-dir) * 120%)); }
+  [data-ki-page="styleguide"] [data-ki-arrow]:not(:disabled):hover .portfolio--arrow-copy { transform:translateX(0); }
+  [data-ki-page="styleguide"] [data-ki-demo-control]:hover { background-color:#fff; color:#083a42; }
+  [data-ki-dots] .pagination--item:hover { color:#083a42; }
+  [data-ki-page="styleguide"] .contact--link:hover { text-decoration:underline; }
+  [data-ki-page="styleguide"] .contact--social-links .social--link:hover { color:#fff; background-color:var(--_colors---main,#083a42); border-color:var(--_colors---main,#083a42); }
+  [data-ki-card] .portfolio--item:hover { clip-path:inset(1% round var(--ki-slide-radius)); }
+  [data-ki-card] .portfolio--item:hover [data-ki-slide-image] { transform:scale(1.025); }
+}
+
+/* Team card, as on About. */
+[data-animation="team-card"] { outline-offset:.25rem; }
+[data-animation="team-card"]:focus-visible { outline:.125rem solid var(--_colors---main,#083a42); }
+[data-animation="team-card"] .team--meta { text-shadow:0rem .0625rem .5rem rgba(0,0,0,.35); }
+.team--identity > :empty { display:none; }
+.team--linkedin:not([href]),
+.team--linkedin[href=""],
+.team--linkedin[href="#"] { display:none !important; }
+.team--linkedin:focus-visible {
+  outline:.125rem solid #fff;
+  outline-offset:.25rem;
+}
+@media (hover:hover) and (pointer:fine) {
+  .team--linkedin:hover { opacity:.85; transform:translateY(-.0625rem); }
+}
+@media (hover:hover) and (pointer:fine) {
+  [data-animation="team-card"] .image--absolute100 { filter:grayscale(1); }
+  [data-animation="team-card"] .team--meta { opacity:0; transform:translateY(.375rem); }
+  [data-animation="team-card"]:hover .image--absolute100,
+  [data-animation="team-card"]:focus-within .image--absolute100 { filter:grayscale(0); }
+  [data-animation="team-card"]:hover .team--meta,
+  [data-animation="team-card"]:focus-within .team--meta { opacity:1; transform:translateY(0rem); }
+}
+@media (hover:none), (pointer:coarse) {
+  [data-animation="team-card"] .image--absolute100 { filter:grayscale(0); }
+  [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  [data-ki-page="styleguide"] :is([data-ki-arrow],.portfolio--arrow-mark,.portfolio--arrow-copy,[data-ki-demo-control],.form--input,.social--link),
+  [data-ki-dots] .pagination--item, [data-ki-dots] .pagination--dot::before,
+  [data-ki-card] .portfolio--item, [data-ki-card] [data-ki-slide-image],
+  [data-animation="team-card"] :is(.image--absolute100,.team--meta) { transition:none; }
+  [data-ki-nav-demo] [data-ki-button-mode="roll"] [data-ki-link] { text-shadow:none; }
+  [data-ki-page="styleguide"] [data-ki-arrow]:is(:hover,:focus-visible) .portfolio--arrow-mark { transform:none; }
+  [data-ki-page="styleguide"] [data-ki-arrow]:is(:hover,:focus-visible) .portfolio--arrow-copy { transform:translateX(calc(var(--ki-arrow-dir) * -120%)); }
+  [data-ki-card] .portfolio--item:is(:hover,:has(:focus-visible)) { clip-path:inset(0 round var(--ki-slide-radius)); }
+  [data-ki-card] .portfolio--item:is(:hover,:has(:focus-visible)) [data-ki-slide-image] { transform:none; }
+  [data-animation="team-card"] .team--meta { opacity:1; transform:none; }
+}
+@media print { [data-animation="team-card"] .team--meta { opacity:1; transform:none; } }
+
+/* Transaction card, as on the Transactions listing. */
+/* Drop the separator when either side of the location is empty. */
+.w-dyn-bind-empty + .transaction--dot,
+.transaction--dot:has(+ .w-dyn-bind-empty) { display:none; }
+
+.transaction--card:focus-visible { outline:.125rem solid currentColor; outline-offset:.5rem; }
+
+/* Same hover as the Home portfolio cards: slight clip inset + image zoom.
+   `scale` keeps the zoom independent of the parallax transform. */
+.transaction--card { --ki-card-radius:var(--_sizes---radius-8,.5rem); }
+.transaction--card .transaction--media {
+  clip-path:inset(0 round var(--ki-card-radius));
+  transition:clip-path .2s ease-out;
+}
+.transaction--card .transaction--media img {
+  scale:1;
+  transition:scale .2s ease-out;
+}
+.transaction--card:focus-visible .transaction--media { clip-path:inset(1% round var(--ki-card-radius)); }
+.transaction--card:focus-visible .transaction--media img { scale:1.025; }
+@media (hover:hover) and (pointer:fine) {
+  .transaction--card:hover .transaction--media { clip-path:inset(1% round var(--ki-card-radius)); }
+  .transaction--card:hover .transaction--media img { scale:1.025; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .transaction--card .transaction--media,
+  .transaction--card .transaction--media img { transition:none; }
+  .transaction--card:is(:hover,:focus-visible) .transaction--media { clip-path:inset(0 round var(--ki-card-radius)); }
+  .transaction--card:is(:hover,:focus-visible) .transaction--media img { scale:none; }
+}
